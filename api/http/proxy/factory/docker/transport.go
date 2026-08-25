@@ -379,6 +379,13 @@ func (transport *Transport) proxyContainerRequest(request *http.Request, unversi
 			return transport.rewriteOperation(request, transport.containerInspectOperation)
 		case "update":
 			return transport.decorateContainerUpdateOperation(request, containerID)
+		case "exec":
+			if request.Method == http.MethodPost {
+				response, handled, err := transport.restrictPowerAPIKeyExecCreate(request, containerID)
+				if handled || err != nil {
+					return response, err
+				}
+			}
 		}
 
 		return transport.restrictedResourceOperation(request, containerID, containerID, portainer.ContainerResourceControl, false)
@@ -387,6 +394,11 @@ func (transport *Transport) proxyContainerRequest(request *http.Request, unversi
 
 func (transport *Transport) proxyExecRequest(request *http.Request, unversionedPath string) (*http.Response, error) {
 	execID := path.Base(path.Dir(unversionedPath))
+
+	response, handled, err := transport.restrictPowerAPIKeyExec(request, execID)
+	if handled || err != nil {
+		return response, err
+	}
 
 	canAccess, err := transport.CanAccessExecContainer(request, request.Header.Get(portainer.PortainerAgentTargetHeader), execID)
 	if err != nil {
