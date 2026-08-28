@@ -395,9 +395,14 @@ func (transport *Transport) proxyContainerRequest(request *http.Request, unversi
 func (transport *Transport) proxyExecRequest(request *http.Request, unversionedPath string) (*http.Response, error) {
 	execID := path.Base(path.Dir(unversionedPath))
 
-	response, handled, err := transport.restrictPowerAPIKeyExec(request, execID)
-	if handled || err != nil {
-		return response, err
+	if request.Method == http.MethodPost {
+		action := path.Base(unversionedPath)
+		if action == "start" || action == "resize" {
+			response, handled, err := transport.restrictPowerAPIKeyExec(request, execID)
+			if handled || err != nil {
+				return response, err
+			}
+		}
 	}
 
 	canAccess, err := transport.CanAccessExecContainer(request, request.Header.Get(portainer.PortainerAgentTargetHeader), execID)
