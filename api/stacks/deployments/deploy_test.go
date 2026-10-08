@@ -754,3 +754,41 @@ func Test_ValidateStackForUser_DockerClientCreationFails(t *testing.T) {
 	err = ValidateStackForUser(t.Context(), stack, endpoint, user, nil, factoryDeployer{}, fileService)
 	require.ErrorContains(t, err, "environment not supported")
 }
+
+func TestForceRedeployFileStack_ClaimConflicts(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		status portainer.StackStatus
+		want   error
+	}{
+		{"deploying", portainer.StackStatusDeploying, ErrStackDeploymentInProgress},
+		{"inactive", portainer.StackStatusInactive, ErrStackInactive},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, store := datastore.MustNewTestStore(t, false, true)
+			require.NoError(t, store.User().Create(&portainer.User{ID: 1, Username: "admin"}))
+			require.NoError(t, store.Endpoint().Create(&portainer.Endpoint{ID: 1}))
+			require.NoError(t, store.Stack().Create(&portainer.Stack{
+				ID:         1,
+				Type:       portainer.DockerComposeStack,
+				EndpointID: 1,
+				Status:     tc.status,
+				CreatedBy:  "admin",
+			}))
+
+			stack, err := store.Stack().Read(1)
+			require.NoError(t, err)
+
+			// The handler pre-check passes because the in-memory snapshot is
+			// Active; the claim transaction must still reject the real status.
+			stack.Status = portainer.StackStatusActive
+
+			err = ForceRedeployFileStack(t.Context(), stack, &portainer.Endpoint{ID: 1, Type: portainer.DockerEnvironment}, testhelpers.NewTestStackDeployer(), store)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
