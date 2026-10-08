@@ -662,6 +662,20 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			want:   false,
 		},
 		{
+			name:   "power denies stack force update via delete",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodDelete,
+			path:   "/api/stacks/10/forceupdate",
+			want:   false,
+		},
+		{
+			name:   "power denies stack force update without a stack id",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/api/stacks/forceupdate",
+			want:   false,
+		},
+		{
 			name:   "empty preset keeps existing tokens as manage",
 			preset: "",
 			method: http.MethodDelete,

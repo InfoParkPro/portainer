@@ -68,13 +68,6 @@ func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request)
 		return httperror.BadRequest("Force update is only supported for file-based stacks", errors.New("git-based stacks must be redeployed through their git workflow"))
 	}
 
-	switch stack.Status {
-	case portainer.StackStatusDeploying:
-		return httperror.Conflict("Unable to update stack", deployments.ErrStackDeploymentInProgress)
-	case portainer.StackStatusInactive:
-		return httperror.BadRequest("Unable to update stack", deployments.ErrStackInactive)
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), forceUpdateDeployTimeout)
 	defer cancel()
 
