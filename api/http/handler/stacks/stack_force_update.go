@@ -70,9 +70,9 @@ func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request)
 
 	switch stack.Status {
 	case portainer.StackStatusDeploying:
-		return httperror.Conflict("Unable to update stack", errors.New("Stack deployment is already in progress"))
+		return httperror.Conflict("Unable to update stack", deployments.ErrStackDeploymentInProgress)
 	case portainer.StackStatusInactive:
-		return httperror.BadRequest("Unable to update stack", errors.New("Force update of an inactive stack is not allowed; start the stack first"))
+		return httperror.BadRequest("Unable to update stack", deployments.ErrStackInactive)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), forceUpdateDeployTimeout)
