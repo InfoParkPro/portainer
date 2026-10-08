@@ -188,7 +188,8 @@ func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, endpoin
 	if dataservices.IsErrObjectNotFound(err) && stack.CreatedBy != "" && stack.CreatedBy != author {
 		// The last editor may be gone; fall back to the stack creator so the
 		// stack can still be redeployed with the creator's registry access.
-		user, err = datastore.User().UserByUsername(stack.CreatedBy)
+		author = stack.CreatedBy
+		user, err = datastore.User().UserByUsername(author)
 	}
 	if err != nil {
 		if !dataservices.IsErrObjectNotFound(err) {
