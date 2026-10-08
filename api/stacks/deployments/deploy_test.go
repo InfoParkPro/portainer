@@ -614,8 +614,9 @@ func TestForceRedeployFileStack_ClaimConflicts(t *testing.T) {
 			stack, err := store.Stack().Read(1)
 			require.NoError(t, err)
 
-			// The handler pre-check passes because the in-memory snapshot is
-			// Active; the claim transaction must still reject the real status.
+			// The in-memory stack snapshot passed by the caller may be Active,
+			// but the claim transaction must verify and reject the stored
+			// status in the database.
 			stack.Status = portainer.StackStatusActive
 
 			err = ForceRedeployFileStack(t.Context(), stack, &portainer.Endpoint{ID: 1, Type: portainer.DockerEnvironment}, testhelpers.NewTestStackDeployer(), store)

@@ -194,23 +194,39 @@ func TestStackForceUpdate_RemovedEditor_FallsBackToCreator(t *testing.T) {
 
 func TestStackForceUpdate_PassesPruneOptionToDeployer(t *testing.T) {
 	t.Parallel()
-	h, store := newStackForceUpdateHandler(t)
 
-	stack := &portainer.Stack{
-		ID:         1,
-		Type:       portainer.DockerComposeStack,
-		EndpointID: 1,
-		Status:     portainer.StackStatusActive,
-		CreatedBy:  "admin",
-		Option:     &portainer.StackOption{Prune: true},
+	for _, tc := range []struct {
+		name       string
+		stackType  portainer.StackType
+		composeCmp func(d *testhelpers.TestStackDeployer) int
+	}{
+		{"compose", portainer.DockerComposeStack, func(d *testhelpers.TestStackDeployer) int { return d.DeployComposeCallCount }},
+		{"swarm", portainer.DockerSwarmStack, func(d *testhelpers.TestStackDeployer) int { return d.DeploySwarmCallCount }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			h, store := newStackForceUpdateHandler(t)
+
+			stack := &portainer.Stack{
+				ID:         1,
+				Type:       tc.stackType,
+				EndpointID: 1,
+				Status:     portainer.StackStatusActive,
+				CreatedBy:  "admin",
+				Option:     &portainer.StackOption{Prune: true},
+			}
+			require.NoError(t, store.Stack().Create(stack))
+
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, forceUpdateRequest(stack.ID))
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			deployer := h.StackDeployer.(*testhelpers.TestStackDeployer)
+			assert.Equal(t, 1, tc.composeCmp(deployer))
+			assert.True(t, deployer.LastPrune)
+		})
 	}
-	require.NoError(t, store.Stack().Create(stack))
-
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, forceUpdateRequest(stack.ID))
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.True(t, h.StackDeployer.(*testhelpers.TestStackDeployer).LastPrune)
 }
 
 func TestStackForceUpdate_MissingEndpoint_ReturnsNotFound(t *testing.T) {
