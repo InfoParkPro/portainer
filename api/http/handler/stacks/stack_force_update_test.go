@@ -231,6 +231,49 @@ func TestStackForceUpdate_MissingEndpoint_ReturnsNotFound(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
+func TestStackForceUpdate_StandardUser_CanForceUpdate(t *testing.T) {
+	t.Parallel()
+	h, store := newStackForceUpdateHandler(t)
+
+	stack := &portainer.Stack{
+		ID:         1,
+		Type:       portainer.DockerComposeStack,
+		EndpointID: 1,
+		Status:     portainer.StackStatusActive,
+		CreatedBy:  "admin",
+	}
+	require.NoError(t, store.Stack().Create(stack))
+
+	req := httptest.NewRequest(http.MethodPost, "/stacks/1/forceupdate", nil)
+	req = req.WithContext(security.StoreTokenData(req, &portainer.TokenData{ID: 2, Username: "operator", Role: portainer.StandardUserRole}))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, 1, h.StackDeployer.(*testhelpers.TestStackDeployer).DeployComposeCallCount)
+}
+
+func TestStackForceUpdate_RemovedEditorAndCreator_ReturnsConflict(t *testing.T) {
+	t.Parallel()
+	h, store := newStackForceUpdateHandler(t)
+
+	stack := &portainer.Stack{
+		ID:         1,
+		Type:       portainer.DockerComposeStack,
+		EndpointID: 1,
+		Status:     portainer.StackStatusActive,
+		CreatedBy:  "removed-creator",
+		UpdatedBy:  "removed-editor",
+	}
+	require.NoError(t, store.Stack().Create(stack))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, forceUpdateRequest(stack.ID))
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+}
+
 func TestStackForceUpdate_InvalidID_ReturnsBadRequest(t *testing.T) {
 	t.Parallel()
 	h, _ := newStackForceUpdateHandler(t)
@@ -298,6 +341,7 @@ func TestStackForceUpdate_DeployingStack_ReturnsConflict(t *testing.T) {
 		Type:       portainer.DockerComposeStack,
 		EndpointID: 1,
 		Status:     portainer.StackStatusDeploying,
+		CreatedBy:  "admin",
 	}
 	require.NoError(t, store.Stack().Create(stack))
 
@@ -316,6 +360,7 @@ func TestStackForceUpdate_InactiveStack_ReturnsBadRequest(t *testing.T) {
 		Type:       portainer.DockerComposeStack,
 		EndpointID: 1,
 		Status:     portainer.StackStatusInactive,
+		CreatedBy:  "admin",
 	}
 	require.NoError(t, store.Stack().Create(stack))
 
