@@ -88,6 +88,10 @@ func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request)
 			return httperror.Conflict("Unable to update stack", err)
 		}
 
+		if errors.Is(err, deployments.ErrStackInactive) {
+			return httperror.BadRequest("Unable to update stack", err)
+		}
+
 		return httperror.InternalServerError("Failed to force update the stack", err)
 	}
 
