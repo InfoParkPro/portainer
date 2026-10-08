@@ -294,6 +294,10 @@ func isPowerAPIKeyRequest(method string, path string) bool {
 		return true
 	}
 
+	if isStackForceUpdateAPIKeyRequest(normalizedPath) {
+		return true
+	}
+
 	if strings.HasPrefix(normalizedPath, "/stacks/") && (strings.HasSuffix(normalizedPath, "/start") || strings.HasSuffix(normalizedPath, "/stop")) {
 		return true
 	}
@@ -313,6 +317,13 @@ func isPowerAPIKeyRequest(method string, path string) bool {
 func isServiceForceUpdateAPIKeyRequest(path string) bool {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	return len(parts) == 3 && parts[0] == "endpoints" && parts[2] == "forceupdateservice"
+}
+
+// isStackForceUpdateAPIKeyRequest matches POST /stacks/{id}/forceupdate, which
+// redeploys the stored stack definition with image pull and cannot change it.
+func isStackForceUpdateAPIKeyRequest(path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	return len(parts) == 3 && parts[0] == "stacks" && parts[2] == "forceupdate"
 }
 
 // dockerProxySegments returns the path segments after the docker marker for
