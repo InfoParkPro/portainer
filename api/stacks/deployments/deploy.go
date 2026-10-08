@@ -167,6 +167,45 @@ func redeployFileStackFromWebhook(ctx context.Context, stack *portainer.Stack, d
 	return nil
 }
 
+// ForceRedeployFileStack redeploys the stored definition of a file-based
+// stack with image pull. Unlike the webhook path it runs synchronously and
+// never changes the stack definition: the compose file is re-read from the
+// stack's project path on disk.
+func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, deployer StackDeployer, datastore dataservices.DataStore) error {
+	endpoint, err := datastore.Endpoint().Endpoint(stack.EndpointID)
+	if dataservices.IsErrObjectNotFound(err) {
+		return scheduler.NewPermanentError(
+			errors.WithMessagef(err,
+				"failed to find the environment %v associated to the stack %v",
+				stack.EndpointID,
+				stack.ID,
+			),
+		)
+	} else if err != nil {
+		return errors.WithMessagef(err, "failed to find the environment %v associated to the stack %v", stack.EndpointID, stack.ID)
+	}
+
+	author := cmp.Or(stack.UpdatedBy, stack.CreatedBy)
+
+	user, err := datastore.User().UserByUsername(author)
+	if err != nil {
+		log.Warn().
+			Int("stack_id", int(stack.ID)).
+			Str("stack", stack.Name).
+			Str("author", author).
+			Int("endpoint_id", int(stack.EndpointID)).
+			Msg("cannot force update a stack, stack author user is missing")
+
+		return &StackAuthorMissingErr{int(stack.ID), author}
+	}
+
+	if !isEnvironmentOnline(endpoint) {
+		return errors.Errorf("environment %v associated to stack %v is not online", stack.EndpointID, stack.ID)
+	}
+
+	return redeployFileStackSecondStage(ctx, stack, deployer, datastore, user, endpoint)
+}
+
 func redeployFileStackSecondStage(
 	ctx context.Context,
 	stack *portainer.Stack,
