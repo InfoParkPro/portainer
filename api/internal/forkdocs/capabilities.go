@@ -73,6 +73,7 @@ func Capabilities() CapabilityDocument {
 					"OPTIONS non-websocket API routes",
 					"POST /api/stacks/{id}/start",
 					"POST /api/stacks/{id}/stop",
+					"POST /api/stacks/{id}/forceupdate for file-based stacks: re-pull images and redeploy the stored definition; the definition cannot be changed",
 					"POST /api/endpoints/{id}/docker/{version}/containers/{containerID}/start",
 					"POST /api/endpoints/{id}/docker/{version}/containers/{containerID}/stop",
 					"POST /api/endpoints/{id}/docker/{version}/containers/{containerID}/restart",
@@ -152,6 +153,13 @@ func Capabilities() CapabilityDocument {
 					"RepullImageAndRedeploy": "Boolean. Force image pull and redeploy.",
 					"Webhook":                "Boolean. Enable the public redeploy webhook.",
 				},
+			},
+			{
+				Method:      "POST",
+				Path:        "/api/stacks/{id}/forceupdate",
+				Access:      "Power, Manage",
+				Description: "Re-pull images and redeploy a file-based standalone compose or swarm stack from its stored definition. The endpoint accepts no request body and cannot change the stack file.",
+				Example:     `curl -X POST "https://portainer.example.com/api/stacks/10/forceupdate" -H "X-API-Key: TOKEN"`,
 			},
 			{
 				Method:      "PUT",
