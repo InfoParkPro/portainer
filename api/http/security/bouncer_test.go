@@ -654,6 +654,20 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			want:   false,
 		},
 		{
+			name:   "power allows stack force update with trailing slash in the allowlist; the router itself rejects the unmatched path",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/api/stacks/10/forceupdate/",
+			want:   true,
+		},
+		{
+			name:   "power allows stack force update without api prefix",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/stacks/10/forceupdate",
+			want:   true,
+		},
+		{
 			name:   "power denies stack force update via put",
 			preset: portainer.APIKeyAccessPresetPower,
 			method: http.MethodPut,
