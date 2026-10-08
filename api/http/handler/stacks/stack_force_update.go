@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	portainer "github.com/portainer/portainer/api"
 	"github.com/portainer/portainer/api/stacks/deployments"
@@ -11,6 +12,10 @@ import (
 	"github.com/portainer/portainer/pkg/libhttp/request"
 	"github.com/portainer/portainer/pkg/libhttp/response"
 )
+
+// forceUpdateDeployTimeout bounds the synchronous redeploy, including image
+// pulls from external registries. Matches the stack update handler.
+const forceUpdateDeployTimeout = 15 * time.Minute
 
 // @id StackForceUpdate
 // @summary Re-pull images and redeploy a file-based stack
@@ -42,18 +47,6 @@ func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request)
 		return httperror.InternalServerError("Unable to find a stack with the specified identifier inside the database", err)
 	}
 
-	if stack.Type == portainer.KubernetesStack {
-		return httperror.BadRequest("Force update of a kubernetes stack is not supported", errors.New("unsupported stack type"))
-	}
-
-	if stack.WorkflowID != 0 {
-		return httperror.BadRequest("Force update is only supported for file-based stacks", errors.New("git-based stacks must be redeployed through their git workflow"))
-	}
-
-	if stack.Status == portainer.StackStatusDeploying {
-		return httperror.Conflict("Unable to update stack", errors.New("Stack deployment is already in progress"))
-	}
-
 	endpoint, err := handler.DataStore.Endpoint().Endpoint(stack.EndpointID)
 	if handler.DataStore.IsErrObjectNotFound(err) {
 		return httperror.NotFound("Unable to find an environment with the specified identifier inside the database", err)
@@ -61,14 +54,38 @@ func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request)
 		return httperror.InternalServerError("Unable to find an environment with the specified identifier inside the database", err)
 	}
 
+	// Authorize before any stack property check so callers without endpoint
+	// access cannot probe foreign stack types or statuses.
 	if err := handler.requestBouncer.AuthorizedEndpointOperation(r, endpoint); err != nil {
 		return httperror.Forbidden("Permission denied to access endpoint", err)
 	}
 
-	if err := deployments.ForceRedeployFileStack(context.TODO(), stack, handler.StackDeployer, handler.DataStore); err != nil {
+	if stack.Type != portainer.DockerComposeStack && stack.Type != portainer.DockerSwarmStack {
+		return httperror.BadRequest("Force update is only supported for Docker Compose and Swarm stacks", errors.New("unsupported stack type"))
+	}
+
+	if stack.WorkflowID != 0 {
+		return httperror.BadRequest("Force update is only supported for file-based stacks", errors.New("git-based stacks must be redeployed through their git workflow"))
+	}
+
+	switch stack.Status {
+	case portainer.StackStatusDeploying:
+		return httperror.Conflict("Unable to update stack", errors.New("Stack deployment is already in progress"))
+	case portainer.StackStatusInactive:
+		return httperror.BadRequest("Unable to update stack", errors.New("Force update of an inactive stack is not allowed; start the stack first"))
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), forceUpdateDeployTimeout)
+	defer cancel()
+
+	if err := deployments.ForceRedeployFileStack(ctx, stack, endpoint, handler.StackDeployer, handler.DataStore); err != nil {
 		var authorMissing *deployments.StackAuthorMissingErr
 		if errors.As(err, &authorMissing) {
 			return httperror.Conflict("Force update for the stack isn't available", err)
+		}
+
+		if errors.Is(err, deployments.ErrStackDeploymentInProgress) {
+			return httperror.Conflict("Unable to update stack", err)
 		}
 
 		return httperror.InternalServerError("Failed to force update the stack", err)
