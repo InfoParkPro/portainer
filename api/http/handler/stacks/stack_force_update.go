@@ -31,7 +31,7 @@ const forceUpdateDeployTimeout = 15 * time.Minute
 // @failure 400 "Invalid request"
 // @failure 403 "Permission denied"
 // @failure 404 "Stack not found"
-// @failure 409 "Stack deployment is already in progress"
+// @failure 409 "Stack deployment is already in progress or stack author user is missing"
 // @failure 500 "Server error"
 // @router /stacks/{id}/forceupdate [post]
 func (handler *Handler) stackForceUpdate(w http.ResponseWriter, r *http.Request) *httperror.HandlerError {
