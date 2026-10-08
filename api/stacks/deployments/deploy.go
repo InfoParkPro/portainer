@@ -167,24 +167,15 @@ func redeployFileStackFromWebhook(ctx context.Context, stack *portainer.Stack, d
 	return nil
 }
 
+// ErrStackDeploymentInProgress is returned when a redeploy is attempted
+// while another deployment already claimed the stack.
+var ErrStackDeploymentInProgress = errors.New("stack deployment is already in progress")
+
 // ForceRedeployFileStack redeploys the stored definition of a file-based
 // stack with image pull. Unlike the webhook path it runs synchronously and
 // never changes the stack definition: the compose file is re-read from the
 // stack's project path on disk.
-func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, deployer StackDeployer, datastore dataservices.DataStore) error {
-	endpoint, err := datastore.Endpoint().Endpoint(stack.EndpointID)
-	if dataservices.IsErrObjectNotFound(err) {
-		return scheduler.NewPermanentError(
-			errors.WithMessagef(err,
-				"failed to find the environment %v associated to the stack %v",
-				stack.EndpointID,
-				stack.ID,
-			),
-		)
-	} else if err != nil {
-		return errors.WithMessagef(err, "failed to find the environment %v associated to the stack %v", stack.EndpointID, stack.ID)
-	}
-
+func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, endpoint *portainer.Endpoint, deployer StackDeployer, datastore dataservices.DataStore) error {
 	author := cmp.Or(stack.UpdatedBy, stack.CreatedBy)
 
 	user, err := datastore.User().UserByUsername(author)
@@ -215,9 +206,24 @@ func redeployFileStackSecondStage(
 	endpoint *portainer.Endpoint,
 ) error {
 	if err := datastore.UpdateTx(func(tx dataservices.DataStoreTx) error {
-		stackutils.PrepareStackStatusForDeployment(stack)
+		current, err := tx.Stack().Read(stack.ID)
+		if err != nil {
+			return err
+		}
+
+		// Claim the stack atomically so a concurrent forceupdate, webhook
+		// call, or stack update cannot start a second redeploy.
+		if current.Status == portainer.StackStatusDeploying {
+			return ErrStackDeploymentInProgress
+		}
+
+		stackutils.PrepareStackStatusForDeployment(current)
+		*stack = *current
 		return tx.Stack().Update(stack.ID, stack)
 	}); err != nil {
+		if errors.Is(err, ErrStackDeploymentInProgress) {
+			return err
+		}
 		return errors.WithMessagef(err, "failed to set the deploying status for stack %v", stack.ID)
 	}
 
