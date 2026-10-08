@@ -179,12 +179,16 @@ func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, endpoin
 	author := cmp.Or(stack.UpdatedBy, stack.CreatedBy)
 
 	user, err := datastore.User().UserByUsername(author)
-	if err != nil && stack.CreatedBy != "" && stack.CreatedBy != author {
+	if dataservices.IsErrObjectNotFound(err) && stack.CreatedBy != "" && stack.CreatedBy != author {
 		// The last editor may be gone; fall back to the stack creator so the
 		// stack can still be redeployed with the creator's registry access.
 		user, err = datastore.User().UserByUsername(stack.CreatedBy)
 	}
 	if err != nil {
+		if !dataservices.IsErrObjectNotFound(err) {
+			return errors.WithMessagef(err, "failed to retrieve stack author user %s", author)
+		}
+
 		log.Warn().
 			Int("stack_id", int(stack.ID)).
 			Str("stack", stack.Name).
@@ -217,6 +221,7 @@ func redeployFileStackSecondStage(
 		return err
 	}
 
+	var claimed *portainer.Stack
 	if err := datastore.UpdateTx(func(tx dataservices.DataStoreTx) error {
 		current, err := tx.Stack().Read(stack.ID)
 		if err != nil {
@@ -234,8 +239,12 @@ func redeployFileStackSecondStage(
 		}
 
 		stackutils.PrepareStackStatusForDeployment(current)
-		*stack = *current
-		return tx.Stack().Update(stack.ID, stack)
+		if err := tx.Stack().Update(current.ID, current); err != nil {
+			return err
+		}
+
+		claimed = current
+		return nil
 	}); err != nil {
 		if errors.Is(err, ErrStackDeploymentInProgress) || errors.Is(err, ErrStackInactive) {
 			return err
@@ -243,10 +252,9 @@ func redeployFileStackSecondStage(
 		return errors.WithMessagef(err, "failed to set the deploying status for stack %v", stack.ID)
 	}
 
-	prune := false
-	if stack.Option != nil {
-		prune = stack.Option.Prune
-	}
+	*stack = *claimed
+
+	prune := stack.Option != nil && stack.Option.Prune
 
 	redeployStack := func(stack *portainer.Stack) error {
 		var err error

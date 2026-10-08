@@ -192,6 +192,45 @@ func TestStackForceUpdate_RemovedEditor_FallsBackToCreator(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
+func TestStackForceUpdate_PassesPruneOptionToDeployer(t *testing.T) {
+	t.Parallel()
+	h, store := newStackForceUpdateHandler(t)
+
+	stack := &portainer.Stack{
+		ID:         1,
+		Type:       portainer.DockerComposeStack,
+		EndpointID: 1,
+		Status:     portainer.StackStatusActive,
+		CreatedBy:  "admin",
+		Option:     &portainer.StackOption{Prune: true},
+	}
+	require.NoError(t, store.Stack().Create(stack))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, forceUpdateRequest(stack.ID))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.True(t, h.StackDeployer.(*testhelpers.TestStackDeployer).LastPrune)
+}
+
+func TestStackForceUpdate_MissingEndpoint_ReturnsNotFound(t *testing.T) {
+	t.Parallel()
+	h, store := newStackForceUpdateHandler(t)
+
+	stack := &portainer.Stack{
+		ID:         1,
+		Type:       portainer.DockerComposeStack,
+		EndpointID: 99,
+		Status:     portainer.StackStatusActive,
+	}
+	require.NoError(t, store.Stack().Create(stack))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, forceUpdateRequest(stack.ID))
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
 func TestStackForceUpdate_InvalidID_ReturnsBadRequest(t *testing.T) {
 	t.Parallel()
 	h, _ := newStackForceUpdateHandler(t)
