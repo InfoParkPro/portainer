@@ -18,6 +18,8 @@ import (
 	"github.com/portainer/portainer/api/scheduler"
 	"github.com/portainer/portainer/api/stacks/stackutils"
 
+	stderrors "errors"
+
 	"github.com/pkg/errors"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/sync/singleflight"
@@ -171,6 +173,10 @@ func redeployFileStackFromWebhook(ctx context.Context, stack *portainer.Stack, d
 // while another deployment already claimed the stack.
 var ErrStackDeploymentInProgress = errors.New("stack deployment is already in progress")
 
+// ErrStackInactive is returned when a redeploy is attempted on a stack that
+// was stopped and must be started explicitly instead.
+var ErrStackInactive = errors.New("stack is inactive")
+
 // ForceRedeployFileStack redeploys the stored definition of a file-based
 // stack with image pull. Unlike the webhook path it runs synchronously and
 // never changes the stack definition: the compose file is re-read from the
@@ -179,6 +185,11 @@ func ForceRedeployFileStack(ctx context.Context, stack *portainer.Stack, endpoin
 	author := cmp.Or(stack.UpdatedBy, stack.CreatedBy)
 
 	user, err := datastore.User().UserByUsername(author)
+	if err != nil && stack.CreatedBy != "" && stack.CreatedBy != author {
+		// The last editor may be gone; fall back to the stack creator so the
+		// stack can still be redeployed with the creator's registry access.
+		user, err = datastore.User().UserByUsername(stack.CreatedBy)
+	}
 	if err != nil {
 		log.Warn().
 			Int("stack_id", int(stack.ID)).
@@ -205,6 +216,13 @@ func redeployFileStackSecondStage(
 	user *portainer.User,
 	endpoint *portainer.Endpoint,
 ) error {
+	registries, err := getUserRegistries(datastore, user, endpoint.ID)
+	if dataservices.IsErrObjectNotFound(err) {
+		return scheduler.NewPermanentError(err)
+	} else if err != nil {
+		return err
+	}
+
 	if err := datastore.UpdateTx(func(tx dataservices.DataStoreTx) error {
 		current, err := tx.Stack().Read(stack.ID)
 		if err != nil {
@@ -217,21 +235,18 @@ func redeployFileStackSecondStage(
 			return ErrStackDeploymentInProgress
 		}
 
+		if current.Status == portainer.StackStatusInactive {
+			return ErrStackInactive
+		}
+
 		stackutils.PrepareStackStatusForDeployment(current)
 		*stack = *current
 		return tx.Stack().Update(stack.ID, stack)
 	}); err != nil {
-		if errors.Is(err, ErrStackDeploymentInProgress) {
+		if errors.Is(err, ErrStackDeploymentInProgress) || errors.Is(err, ErrStackInactive) {
 			return err
 		}
 		return errors.WithMessagef(err, "failed to set the deploying status for stack %v", stack.ID)
-	}
-
-	registries, err := getUserRegistries(datastore, user, endpoint.ID)
-	if dataservices.IsErrObjectNotFound(err) {
-		return scheduler.NewPermanentError(err)
-	} else if err != nil {
-		return err
 	}
 
 	prune := false
@@ -271,11 +286,16 @@ func redeployFileStackSecondStage(
 	deployErr := redeployStack(stack)
 
 	if err := datastore.UpdateTx(func(tx dataservices.DataStoreTx) error {
-		stack.UpdateDate = time.Now().Unix()
-		stackutils.UpdateStackStatusFromDeploymentResult(stack, deployErr)
-		return tx.Stack().Update(stack.ID, stack)
+		current, err := tx.Stack().Read(stack.ID)
+		if err != nil {
+			return err
+		}
+
+		current.UpdateDate = time.Now().Unix()
+		stackutils.UpdateStackStatusFromDeploymentResult(current, deployErr)
+		return tx.Stack().Update(current.ID, current)
 	}); err != nil {
-		return errors.WithMessagef(err, "failed to update the stack %v", stack.ID)
+		return stderrors.Join(deployErr, errors.WithMessagef(err, "failed to update the stack %v", stack.ID))
 	}
 
 	return deployErr

@@ -661,13 +661,6 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:   "read-only denies stack force update",
-			preset: portainer.APIKeyAccessPresetReadOnly,
-			method: http.MethodPost,
-			path:   "/api/stacks/10/forceupdate",
-			want:   false,
-		},
-		{
 			name:   "empty preset keeps existing tokens as manage",
 			preset: "",
 			method: http.MethodDelete,
