@@ -48,6 +48,7 @@ listed overlay branches.
 | `local/fix-image-export-query-params` | Serializes image export names as repeated Docker API query parameters so exported archives contain the selected images. | `f279fe50a` | Yes, equivalent deploy commit `cd6486ca0` |
 | `local/improve-log-viewer-ui` | Improves Docker log viewing with collapsible settings, quick filtering, copy/download actions, horizontal scrolling, and responsive heights. | `069ed09fc` | Yes, equivalent deploy commit `df40c8947` |
 | `local/audit-log` | Enables the CE activity log UI and adds a local audit backend: stack create/update/delete/git redeploy, public stack webhook redeploy, service force update, and docker image pull/import are recorded with endpoint context, acting user, and API key attribution; admin-only list and CSV API at `/api/useractivity/logs`. | `e6972722a` | Yes, equivalent deploy commit `c95de6b1b` |
+| `local/power-stack-forceupdate` | Adds `POST /api/stacks/{id}/forceupdate`: redeploys the stored definition of a file-based compose or swarm stack with image pull, with no way to change the stack file; allowed for Power and Manage API tokens. Hardened by an external review: endpoint authorization runs before stack property checks (no metadata oracle), inactive stacks are rejected inside an atomic claim transaction that also prevents duplicate concurrent deploys, the synchronous deploy is bounded by a 15 minute timeout, registry reads happen before the claim so failures cannot strand a stack in Deploying, and the stack author falls back to the creator when the last editor was deleted. | `ad4086791` | Yes, equivalent deploy commits `6e7bb51ea`..`b2307e361`; the branch merges `local/stack-webhooks` which deploy already contains |
 | `local/meta` | Repository workflow docs: `AGENTS.md`, `fork-overlay-workflow.md`, `BRANCHES.md`. | `HEAD` | No |
 
 ## Obsolete Branches
@@ -60,7 +61,7 @@ listed overlay branches.
 
 `deploy` currently includes:
 
-- Base Portainer release `2.45.1` with fork version bump to `2.45.9`.
+- Base Portainer release `2.45.1` with fork version bump to `2.45.10`.
 - Upstream login fix for same-document `RETURN_URL` hung login.
 - Remote Portainer API-token management.
 - Hidden Business upsell banner.
@@ -73,6 +74,11 @@ listed overlay branches.
 - Service task exec/remove actions.
 - API token access presets.
 - Power API-token service force update.
+- Power API-token stack force update for file-based compose and swarm stacks:
+  `POST /api/stacks/{id}/forceupdate` redeploys the stored definition with
+  image pull and cannot modify the stack file; hardened endpoint
+  authorization order, atomic deploy claim, inactive-stack rejection,
+  bounded deploy timeout, and author fallback from review rounds.
 - Restricted Power API-token Docker exec for labelled safe containers, with
   create/start/resize independent of ResourceControl after safety validation.
   Safety checks compare only host-side mount sources (container-internal
