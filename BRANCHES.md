@@ -62,8 +62,8 @@ listed overlay branches.
 `deploy` currently includes:
 
 - Base Portainer release `2.45.1`. The fork version is whatever `portainer.APIVersion`
-  says on `deploy` (last bump: `2.45.10` in `a65cd71f0`); this line is reference
-  only, `deploy` is the source of truth.
+  says on `deploy` (last bump: `2.45.11` in `f985d675b`, all seven locations
+  in sync); this line is reference only, `deploy` is the source of truth.
 - Upstream login fix for same-document `RETURN_URL` hung login.
 - Remote Portainer API-token management.
 - Hidden Business upsell banner.
@@ -134,8 +134,9 @@ listed overlay branches.
   `handler.go` `@version`, `api/docs/openapi.yaml`, `api/docs/swagger.yaml`
   (regenerate with `make docs-build docs-validate`), and the migration test
   fixture. Do not bump the version in `local/meta` or in a topical branch.
-- Known drift as of 2026-12-06: `handler.go` `@version` and both API docs on
-  `deploy` still say `2.45.1`; fix it in the next bump commit.
+- 2026-12-06: the `2.45.11` bump (`f985d675b`) also fixed the drift left by
+  earlier fork bumps, where `handler.go` `@version` and both API docs stayed at
+  the `2.45.1` upstream base.
 - When a branch is added to `deploy`, update this file in `local/meta`.
 - For upstream Portainer PR work only, fetch `upstream/develop` temporarily,
   create a short-lived `upstream-pr/<topic>` branch, submit the PR, then delete
