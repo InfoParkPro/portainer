@@ -34,7 +34,7 @@ listed overlay branches.
 | `local/hide-stack-migration-form` | Hides stack migration/duplication form by default behind a Migration button. | `44cba3749` | Yes, equivalent deploy commit `27b187a04` |
 | `local/stack-services-refresh-button` | Adds a manual Refresh action to the services table so stack service/task status can be refreshed without enabling auto-refresh; refetches active stack service/task queries directly to avoid stale cached status. | `8e798c0af` | Yes, equivalent deploy commits `104b1d86c`, `a6720a728` |
 | `local/keep-failed-stack-edits` | Keeps the edited Compose/Swarm stack file after an update deploy fails, so editor changes are not lost when image pull or deploy fails. | `7944882a4` | Yes, equivalent deploy commit `15ab21657` |
-| `local/stack-webhooks` | Enables ordinary stack webhooks in the fork: file-based stacks can store webhook IDs, public webhook calls redeploy the saved stack with image pull, and each webhook is throttled to one accepted run per 10 minutes. | `f87006a28` | Yes, equivalent deploy commits `ca30e47e2`, `aaf72726e`, `12f1f630a`, `d88b8310d` |
+| `local/stack-webhooks` | Enables ordinary stack webhooks in the fork: file-based stacks can store webhook IDs, public webhook calls redeploy the saved stack with image pull, and each webhook is throttled to one accepted run per 10 minutes. The stack editor reads the saved webhook ID from `AutoUpdate.Webhook` (the stack API has no top-level `Webhook` field), so the switch stays on and the webhook URL is kept instead of being replaced on every editor save. | `034052258` | Yes, equivalent deploy commits `ca30e47e2`, `aaf72726e`, `12f1f630a`, `d88b8310d`, `c1e17e5f7` |
 | `local/self-update-helper` | Adds a Settings panel and backend helper mode for self-updating plain Docker Portainer containers; blocks Swarm service and Compose deployments; discovers the active container safely, prevents concurrent helpers, and preserves rollback state. | `8b8471f79` | Yes, equivalent deploy commits `742360dad`, `c18c35bdb` |
 | `local/published-port-link-menu` | Replaces direct Published Ports links with a menu of current host, environment URL, and published host targets, each with copy, HTTP, and HTTPS actions. | `859f014e7` | Yes, equivalent deploy commit `c61f87dca` |
 | `local/llms-capabilities` | Adds offline LLM discovery through `/llms.txt` (full HTTP-only API cookbook covering auth, Docker proxy operations, stacks, edge, kubernetes, registries, users, templates, webhooks, settings, and fork extras) and machine-readable fork capabilities through `/api/system/fork-capabilities`, serves the embedded OpenAPI 2.0 spec at `GET /api/docs/openapi.yaml`, including Power-token exec safety rules and current API-key discovery. | `805aab8b4` | Yes, equivalent deploy commits `5658fd59b`, `329a0a1c2`, `fb4b78f02`, `343b6e831` |
@@ -93,7 +93,8 @@ listed overlay branches.
   queries.
 - Failed Compose/Swarm stack deploys keep the edited stack file instead of
   rolling it back.
-- Ordinary stack webhooks with a 10 minute throttle.
+- Ordinary stack webhooks with a 10 minute throttle; the stack editor keeps
+  the saved webhook ID (`AutoUpdate.Webhook`) instead of generating a new one.
 - Portainer self-update helper for plain Docker containers with active-container
   discovery, concurrent-update locking, and restart-safe rollback handling.
 - Published Ports menu with copy, HTTP, and HTTPS actions.
