@@ -85,7 +85,6 @@ export interface Stack {
   FromAppTemplate: boolean;
   Namespace?: string;
   IsComposeFormat: boolean;
-  Webhook?: string;
   SupportRelativePath: boolean;
   FilesystemPath: string;
   StackFileVersion: number;

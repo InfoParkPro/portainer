@@ -28,7 +28,7 @@ const defaultProps = {
       Prune: false,
       Force: false,
     },
-    Webhook: '',
+    AutoUpdate: null,
   }),
   originalFileContent: 'version: "3"\nservices:\n  web:\n    image: nginx',
   isOrphaned: false,

@@ -43,7 +43,10 @@ export function StackEditorTab({
   const mutation = useUpdateStackMutation();
   const envQuery = useCurrentEnvironment();
   const schemaQuery = useDockerComposeSchema();
-  const [webhookId] = useState(() => stack.Webhook || uuidv4());
+  // The API stores the webhook id in AutoUpdate.Webhook (there is no top-level
+  // Webhook field on a stack response). Reuse the saved id so the existing
+  // webhook URL keeps working after an editor update.
+  const [webhookId] = useState(() => stack.AutoUpdate?.Webhook || uuidv4());
 
   if (!envQuery.data || !schemaQuery.data) {
     return null;
@@ -58,7 +61,7 @@ export function StackEditorTab({
     environmentVariables: stack.Env || [],
     prune: !!(stack.Option && stack.Option.Prune),
     stackFileContent: originalFileContent,
-    enabledWebhook: !!stack.Webhook,
+    enabledWebhook: !!stack.AutoUpdate?.Webhook,
   };
 
   return (
