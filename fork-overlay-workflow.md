@@ -89,7 +89,10 @@ topical branches.
 There is one integration exception: while assembling `deploy` from the pinned
 release base and verified topical branches, files whose correct content depends
 on the final assembled tree may be fixed directly on `deploy`. Examples include
-lockfiles, generated checksums, or other deterministic build metadata. Keep
+lockfiles, generated checksums, the fork version bump (one `chore(deploy): bump
+version to <version>` commit as the last commit of an assembly, updating every
+location checked by `build/check_version.sh`; the version is never bumped in
+`local/meta` or in a topical branch), or other deterministic build metadata. Keep
 these commits narrowly scoped, verify the failing build step, and record them in
 `BRANCHES.md`. Do not create a `local/<topic>` branch only for such generated
 deploy integration files.
