@@ -25,7 +25,7 @@ listed overlay branches.
 |---|---|---:|---|
 | `local/remote-portainer-api-token` | Adds Remote Portainer records managed with manually pasted API tokens; supports listing, editing, updating remote stacks through the remote Portainer API, and formats the remote list updated timestamp. | `887954c16` | Yes, equivalent deploy commits `fb0509b45`, `aea4a0157` |
 | `local/hide-business-upsell` | Hides the "Upgrade to Business Edition" sidebar banner behind `PORTAINER_HIDE_BUSINESS_UPSELL=true` and brands CE UI surfaces as Portainer InfoPark Edition. | `1f4509e6b` | Yes, equivalent deploy commits `6b60464e3`, `fd5708d14` |
-| `local/ci-deploy` | Adds GitHub Actions build for `deploy` and publishes only `ghcr.io/infoparkpro/portainer:latest`; final `deploy` assembly keeps the lockfile valid for the assembled 2.45 tree. | `59d8c38b8` | Yes, equivalent deploy commits `b4b256783`, `7a8e2c855`, `60645faa8`, `3f94e1e65` |
+| `local/ci-deploy` | Adds GitHub Actions build for `deploy` and publishes only `ghcr.io/infoparkpro/portainer:latest`; final `deploy` assembly keeps the lockfile valid for the assembled 2.45 tree. Runs `build/check_version.sh` before building: the fork version must be identical in `portainer.APIVersion`, `package.json`, the swag `@version` annotation in `handler.go`, `api/docs/openapi.yaml`, `api/docs/swagger.yaml`, and the migration test fixture (`SchemaVersion` and `kubectl-shell` tag), otherwise the build fails with a per-location report. | `79fba6d8f` | Yes, equivalent deploy commits `b4b256783`, `7a8e2c855`, `60645faa8`, `3f94e1e65`, `f6d040fd4` |
 | `local/remote-portainer-create-form-fix` | Fixes Add Remote Portainer form staying in a loading state on new records. | `c612ec86b` | Yes, equivalent deploy commit `446cb1f41` |
 | `local/service-task-actions` | Adds service task quick actions for container exec and force remove. | `c61e96beb` | Yes, equivalent deploy commit `453a50759` |
 | `local/api-token-access-presets` | Adds API token presets: disabled, read-only, power, and manage. | `0e11dfe23` | Yes, equivalent deploy commit `47ad73ffa` |
@@ -61,12 +61,16 @@ listed overlay branches.
 
 `deploy` currently includes:
 
-- Base Portainer release `2.45.1` with fork version bump to `2.45.10`.
+- Base Portainer release `2.45.1`. The fork version is whatever `portainer.APIVersion`
+  says on `deploy` (last bump: `2.45.10` in `a65cd71f0`); this line is reference
+  only, `deploy` is the source of truth.
 - Upstream login fix for same-document `RETURN_URL` hung login.
 - Remote Portainer API-token management.
 - Hidden Business upsell banner.
 - Portainer InfoPark Edition branding on CE footer/About surfaces.
 - GHCR latest-only image build.
+- Fork version metadata consistency check (`build/check_version.sh`) as the
+  first step of the deploy build.
 - pnpm lockfile valid for the assembled 2.45 deploy tree.
 - Webhook builder tests adapted to the 2.45 `setGeneralInfo` signature (`f661d4218`).
 - `.pnpm-store/` gitignore entry (`f989b43c6`).
@@ -124,6 +128,14 @@ listed overlay branches.
 - During approved deploy assembly, update deterministic final-tree build
   artifacts such as lockfile checksums directly in `deploy`; do not create a
   standalone topical branch only for those files.
+- Bump the fork version only on `deploy`, as the last commit of an assembly,
+  in one `chore(deploy): bump version to <version>` commit that updates every
+  location checked by `build/check_version.sh`: `APIVersion`, `package.json`,
+  `handler.go` `@version`, `api/docs/openapi.yaml`, `api/docs/swagger.yaml`
+  (regenerate with `make docs-build docs-validate`), and the migration test
+  fixture. Do not bump the version in `local/meta` or in a topical branch.
+- Known drift as of 2026-12-06: `handler.go` `@version` and both API docs on
+  `deploy` still say `2.45.1`; fix it in the next bump commit.
 - When a branch is added to `deploy`, update this file in `local/meta`.
 - For upstream Portainer PR work only, fetch `upstream/develop` temporarily,
   create a short-lived `upstream-pr/<topic>` branch, submit the PR, then delete
