@@ -35,7 +35,7 @@ Documentation chain, in order you should consult it:
 - Create an API token for user {id}: POST /api/users/{id}/tokens with {"password": "<that user's password>", "description": "..."} returns the key; the field rawAPIKey is shown exactly once, save it immediately.
 - API tokens carry an access preset (fork feature): disabled, read_only, power or manage. manage acts as the token owner; power is read-only plus a safe-operation allowlist; read_only allows GET/HEAD/OPTIONS only; disabled rejects everything.
 - Inspect the preset of the token you are using: GET /api/users/me/current-api-key returns accessPreset and effectiveAccessPreset.
-- Change a preset (admin or token owner): PUT /api/users/{id}/tokens/{keyID} with {"accessPreset": "power"}.
+- Change a preset (admin or token owner): PUT /api/users/{id}/tokens/{keyID} with {"accessPreset": "power"}. Temporary elevation (fork feature): add {"temporaryAccessPreset": "manage", "temporaryAccessExpiresAt": <unix seconds in the future>} to the same call; until that time the token is checked against the temporary preset when it ranks above the base preset (GET /api/users/me/current-api-key shows effectiveAccessPreset), afterwards it falls back to accessPreset.
 - A denied operation returns 403, never 405.
 
 ## Discovery checklist
@@ -88,7 +88,7 @@ Networks:
 Swarm (when the environment runs Swarm):
 - Cluster id and state: GET BASE_DOCKER/swarm (use the ID field as SwarmID for stack creation)
 - Nodes: GET BASE_DOCKER/nodes
-- Services: GET BASE_DOCKER/services. Generic update POST BASE_DOCKER/services/{serviceID}/update is refused for power tokens; on this fork use PUT /api/endpoints/{id}/forceupdateservice with {"serviceID": "<id or name>", "pullImage": true}.
+- Services: GET BASE_DOCKER/services. Generic update POST BASE_DOCKER/services/{serviceID}/update is refused for power tokens; on this fork use PUT /api/endpoints/{id}/forceupdateservice with {"serviceID": "<id or name>", "pullImage": true}. To re-pull and redeploy a whole Swarm stack (or a compose stack) at once, use POST /api/stacks/{id}/forceupdate (see Stacks).
 
 ## Stacks (Docker Compose, Swarm and Kubernetes)
 
@@ -103,10 +103,11 @@ IMPORTANT route shape: stack creation exists ONLY at POST /api/stacks/create/{ty
 - Create Kubernetes stacks: POST /api/stacks/create/kubernetes/string?endpointId={id} with StackFileContent containing the manifest; exact payload fields in /api/docs/openapi.yaml.
 - Create from a git repository: POST /api/stacks/create/standalone/repository?endpointId={id} with {"Name": "...", "RepositoryURL": "https://...", "RepositoryReferenceName": "refs/heads/main", "ComposeFile": "docker-compose.yml", "Env": [...], "AutoUpdate": {...}}. The same route exists for swarm. RepositoryAuthentication with Username and Password is deprecated; see git credential fields in /api/docs/openapi.yaml.
 - Update an inline stack: PUT /api/stacks/{id} with {"StackFileContent": "..."} plus optional Env, Prune, RepullImageAndRedeploy, Webhook.
+- Re-pull images and redeploy a file-based compose or swarm stack without editing it (fork feature, allowed for power tokens): POST /api/stacks/{id}/forceupdate with no body. It redeploys the stored definition with image pull and cannot change the stack file; 400 for git-based stacks (use the git redeploy below), Kubernetes stacks or inactive stacks, 409 while another deployment of that stack is running.
 - Redeploy a git-based stack: PUT /api/stacks/{id}/git/redeploy with {"RepositoryReferenceName": "...", "Prune": true, "RepullImageAndRedeploy": true} (optional RepositoryAuthentication).
 - Switch a file-based stack to git: POST /api/stacks/{id}/git with {"RepositoryURL": "...", "RepositoryReferenceName": "...", "ComposeFile": "..."}.
 - Migrate a stack to another endpoint: POST /api/stacks/{id}/migrate; associate an external stack: PUT /api/stacks/{id}/associate.
-- Stack redeploy webhook: enable with PUT /api/stacks/{id} and "Webhook": true, then trigger (public, no auth) POST /api/stacks/webhooks/{webhookID}; throttled to one run per 10 minutes.
+- Stack redeploy webhook (fork feature, works for file-based compose and swarm stacks): generate a UUID yourself and send it as "Webhook": "<uuid>" in PUT /api/stacks/{id} (or in the create call); it must be a valid unique UUID, not a boolean, and is stored in AutoUpdate.Webhook of GET /api/stacks/{id} (there is no top-level Webhook field). Trigger (public, no auth): POST /api/stacks/webhooks/{uuid} redeploys the stack with image pull, throttled to one run per 10 minutes. Send "Webhook": "" to remove it.
 - Regular (non-admin) users may manage stacks only when the endpoint SecuritySettings.AllowStackManagementForRegularUsers is enabled; otherwise the API returns 403.
 
 ## Edge compute
@@ -168,7 +169,7 @@ Restrict who may see or use a specific resource:
 
 ## Fork extras
 
-- Remote Portainer instances: GET/POST /api/remote_portainers, PUT/DELETE /api/remote_portainers/{id} (admin; stored tokens are never returned). Fields: name, url, apiToken, tlsskipverify.
+- Remote Portainer instances (admin; stored tokens are never returned): list GET /api/remote_portainers, create POST /api/remote_portainers, inspect GET /api/remote_portainers/{id}, update PUT /api/remote_portainers/{id} (omitting apiToken keeps the stored one), delete DELETE /api/remote_portainers/{id}. Fields: name, url, apiToken, tlsskipverify. Test a connection: POST /api/remote_portainers/{id}/test returns {"Status": "...", "Version": "..."}. Stacks of the remote instance: list GET /api/remote_portainers/{id}/stacks, inspect GET /api/remote_portainers/{id}/stacks/{stackId}, file GET /api/remote_portainers/{id}/stacks/{stackId}/file (returns {"StackFileContent": "..."}), update PUT /api/remote_portainers/{id}/stacks/{stackId} with {"StackFileContent": "...", "Env": [...], "Prune": false, "RepullImageAndRedeploy": true} (returns the updated remote stack).
 - Self-update: GET /api/system/self-update/plan (admin) checks whether this instance runs as a plain Docker container; POST /api/system/self-update/start {"targetImage": "..."} starts a helper container that replaces it and keeps the old container for manual rollback.
 - Current API key introspection: GET /api/users/me/current-api-key.
 - WebSocket routes (/api/websocket/attach, /api/websocket/exec, /api/websocket/pod, /api/websocket/kubernetes-shell) serve browser sessions; agents should use the Docker proxy exec flow instead.
@@ -178,8 +179,9 @@ Restrict who may see or use a specific resource:
 - 405 on POST /api/stacks is correct: creation is POST /api/stacks/create/{type}/{method}.
 - 403 means: token preset denies the operation, admin-only route with a regular user, stack management disabled for regular users on that endpoint, or missing access to the resource.
 - rawAPIKey from POST /api/users/{id}/tokens is displayed once only.
+- When PUT /api/stacks/{id} fails during the deploy step (image pull error, invalid compose), the submitted StackFileContent stays stored (GET /api/stacks/{id}/file) instead of being rolled back on this fork; fix the content and PUT again.
 - POST /api/endpoints and every /create/file method consume multipart/form-data, not JSON.
-- Power tokens cannot DELETE containers, stacks, services, volumes, networks, images, secrets or configs; cannot update services generically (use PUT /api/endpoints/{id}/forceupdateservice); exec only into containers with label portainer.infopark.power.exec=true.
+- Power tokens cannot DELETE containers, stacks, services, volumes, networks, images, secrets or configs; cannot update services generically (use PUT /api/endpoints/{id}/forceupdateservice); cannot edit stack files with PUT /api/stacks/{id} - for file-based stacks use POST /api/stacks/{id}/forceupdate, which redeploys the stored definition; exec only into containers with label portainer.infopark.power.exec=true.
 - Swagger-2.0-style proxy note: Docker proxy responses match the Docker Engine API, so unknown fields are usually platform fields documented by Docker, not Portainer errors.
 
 ## Full reference
