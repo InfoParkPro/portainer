@@ -37,7 +37,7 @@ listed overlay branches.
 | `local/stack-webhooks` | Enables ordinary stack webhooks in the fork: file-based stacks can store webhook IDs, public webhook calls redeploy the saved stack with image pull, and each webhook is throttled to one accepted run per 10 minutes. The stack editor reads the saved webhook ID from `AutoUpdate.Webhook` (the stack API has no top-level `Webhook` field), so the switch stays on and the webhook URL is kept instead of being replaced on every editor save. | `034052258` | Yes, equivalent deploy commits `ca30e47e2`, `aaf72726e`, `12f1f630a`, `d88b8310d`, `c1e17e5f7` |
 | `local/self-update-helper` | Adds a Settings panel and backend helper mode for self-updating plain Docker Portainer containers; blocks Swarm service and Compose deployments; discovers the active container safely, prevents concurrent helpers, and preserves rollback state. | `8b8471f79` | Yes, equivalent deploy commits `742360dad`, `c18c35bdb` |
 | `local/published-port-link-menu` | Replaces direct Published Ports links with a menu of current host, environment URL, and published host targets, each with copy, HTTP, and HTTPS actions. | `859f014e7` | Yes, equivalent deploy commit `c61f87dca` |
-| `local/llms-capabilities` | Adds offline LLM discovery through `/llms.txt` (full HTTP-only API cookbook covering auth, Docker proxy operations, stacks, edge, kubernetes, registries, users, templates, webhooks, settings, and fork extras) and machine-readable fork capabilities through `/api/system/fork-capabilities`, serves the embedded OpenAPI 2.0 spec at `GET /api/docs/openapi.yaml`, including Power-token exec safety rules and current API-key discovery. `852c25ecb` makes llms.txt and fork-capabilities cover every fork route (power stack force update, remote Portainer inspect/test/stacks sub-routes, temporary token elevation, stack webhook UUID semantics, kept edited file after a failed deploy) and regenerates the embedded OpenAPI spec from the assembled 2.45.11 tree so it includes `/stacks/{id}/forceupdate` and `/useractivity/logs{,.csv}`. | `852c25ecb` | Yes, equivalent deploy commits `5658fd59b`, `329a0a1c2`, `fb4b78f02`, `343b6e831`, `02f2ce8c8`, `fa90deb0a` |
+| `local/llms-capabilities` | Adds offline LLM discovery through `/llms.txt` (full HTTP-only API cookbook covering auth, Docker proxy operations, stacks, edge, kubernetes, registries, users, templates, webhooks, settings, and fork extras) and machine-readable fork capabilities through `/api/system/fork-capabilities`, serves the embedded OpenAPI 2.0 spec at `GET /api/docs/openapi.yaml`, including Power-token exec safety rules and current API-key discovery. `852c25ecb` makes llms.txt and fork-capabilities cover every fork route (power stack force update, remote Portainer inspect/test/stacks sub-routes, temporary token elevation, stack webhook UUID semantics, kept edited file after a failed deploy) and regenerates the embedded OpenAPI spec from the assembled 2.45.11 tree so it includes `/stacks/{id}/forceupdate` and `/useractivity/logs{,.csv}`. This branch is the only owner of `api/internal/forkdocs/*`: `6302b73ba` takes over the activity log entries that `c95de6b1b` had added to deploy directly, and `e59245cae` keeps UI-only routes (remote Portainer, self-update) out of `fork-capabilities`, leaving them in `## Fork extras` of llms.txt. | `e59245cae` | Yes, equivalent deploy commits `5658fd59b`, `329a0a1c2`, `fb4b78f02`, `343b6e831`, `02f2ce8c8`, `fa90deb0a`, `9f0583225`; `6302b73ba` is already on deploy through `c95de6b1b` |
 | `local/swarm-task-health` | Shows container health status for Swarm stack/service tasks when a related container is available, including ordinary Docker socket endpoints. | `53d165d97` | Yes, equivalent deploy commit `a7b4e6c73` |
 | `local/docker-config-registry-auth-prune` | Rebuilds Docker CLI inline registry auths from the current Portainer registry list for each stack operation so stale auths from `/data/docker_config/config.json` are not reused after registries are deleted. | `9a7ca0414` | Yes, equivalent deploy commit `f05af9d85` |
 | `local/browser-tab-title` | Updates the browser tab title from the current page header context and environment name, so stack/container pages are distinguishable across tabs. | `8d607b7aa` | Yes, equivalent deploy commits `fe7796d52`, `b6016d46c` |
@@ -47,7 +47,7 @@ listed overlay branches.
 | `local/fix-current-password-autocomplete` | Marks the access-token confirmation password as the current password so browser password managers can autofill it. | `b5d3c9de0` | Yes, equivalent deploy commit `6d70f12ee` |
 | `local/fix-image-export-query-params` | Serializes image export names as repeated Docker API query parameters so exported archives contain the selected images. | `f279fe50a` | Yes, equivalent deploy commit `cd6486ca0` |
 | `local/improve-log-viewer-ui` | Improves Docker log viewing with collapsible settings, quick filtering, copy/download actions, horizontal scrolling, and responsive heights. | `069ed09fc` | Yes, equivalent deploy commit `df40c8947` |
-| `local/audit-log` | Enables the CE activity log UI and adds a local audit backend: stack create/update/delete/git redeploy, public stack webhook redeploy, service force update, and docker image pull/import are recorded with endpoint context, acting user, and API key attribution; admin-only list and CSV API at `/api/useractivity/logs`. | `e6972722a` | Yes, equivalent deploy commit `c95de6b1b` |
+| `local/audit-log` | Enables the CE activity log UI and adds a local audit backend: stack create/update/delete/git redeploy, public stack webhook redeploy, service force update, and docker image pull/import are recorded with endpoint context, acting user, and API key attribution; admin-only list and CSV API at `/api/useractivity/logs`. Cut from an old `deploy` (2.45.9), so it carries a stale copy of `api/internal/forkdocs/*`; those hunks are superseded by `local/llms-capabilities` and must not be taken from here. | `e6972722a` | Yes, equivalent deploy commit `c95de6b1b` (its forkdocs hunks are superseded by `local/llms-capabilities`) |
 | `local/power-stack-forceupdate` | Adds `POST /api/stacks/{id}/forceupdate`: redeploys the stored definition of a file-based compose or swarm stack with image pull, with no way to change the stack file; allowed for Power and Manage API tokens. Hardened by an external review: endpoint authorization runs before stack property checks (no metadata oracle), inactive stacks are rejected inside an atomic claim transaction that also prevents duplicate concurrent deploys, the synchronous deploy is bounded by a 15 minute timeout, registry reads happen before the claim so failures cannot strand a stack in Deploying, and the stack author falls back to the creator when the last editor was deleted. | `ad4086791` | Yes, equivalent deploy commits `6e7bb51ea`..`b2307e361`; the branch merges `local/stack-webhooks` which deploy already contains |
 | `local/meta` | Repository workflow docs: `AGENTS.md`, `fork-overlay-workflow.md`, `BRANCHES.md`. | `HEAD` | No |
 
@@ -110,7 +110,7 @@ listed overlay branches.
   token elevation, stack webhook UUID semantics) and refreshes the embedded
   spec; `ea6ac7506` regenerates `api/docs/swagger.yaml` and
   `api/docs/openapi.yaml` from the handler annotations (`make docs-sync-check`
-  passes).
+  passes); `9f0583225` keeps UI-only routes out of `fork-capabilities`.
 - Swarm task container health status in stack/service task tables.
 - Pruning stale Docker CLI inline registry auths during stack operations.
 - Browser tab titles with page context and environment name.
@@ -145,11 +145,13 @@ listed overlay branches.
   the `2.45.1` upstream base.
 - When a branch is added to `deploy`, update this file in `local/meta`.
 - New routes and route behaviour changes are documented per "Documenting API
-  Routes" in `fork-overlay-workflow.md`: agent-facing routes get a Swagger
-  annotation plus `llms_text.go` and `capabilities.go` entries, UI-only
-  backend routes get one line in `## Fork extras` of `llms_text.go`. A deploy
-  assembly that touches handlers ends with `make docs-build docs-validate` on
-  `deploy`, recorded here.
+  Routes" in `fork-overlay-workflow.md`: the Swagger annotation stays with the
+  handler in the feature branch; `api/internal/forkdocs/*` is edited only
+  through `docs(llms):` commits on `local/llms-capabilities` (agent-facing
+  routes get `llms_text.go` and `capabilities.go` entries, UI-only backend
+  routes get one line in `## Fork extras` of `llms_text.go`). A deploy assembly
+  that touches handlers ends with `make docs-build docs-validate` on `deploy`,
+  recorded here.
 - For upstream Portainer PR work only, fetch `upstream/develop` temporarily,
   create a short-lived `upstream-pr/<topic>` branch, submit the PR, then delete
   the temporary branch. Do not use it as an overlay base.
