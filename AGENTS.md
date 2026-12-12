@@ -35,8 +35,18 @@ repository before making code or documentation changes.
 - For upstream Portainer PR work only, fetch `upstream/develop` temporarily,
   create a short-lived `upstream-pr/<topic>` branch, submit the PR, then delete
   the temporary branch. Do not use that branch for fork overlay work.
+- Every new route or route behaviour change is documented in its topical branch
+  before it reaches `deploy`, following "Documenting API Routes" in
+  `fork-overlay-workflow.md`: routes made for agents and API tokens get a
+  Swagger annotation plus entries in `api/internal/forkdocs/llms_text.go` and
+  `capabilities.go`; routes that only support the fork UI get one line in
+  `## Fork extras` of `llms_text.go` and nothing else.
+- The embedded OpenAPI spec `api/internal/forkdocs/swagger.yaml` is regenerated
+  from the assembled tree, never edited by hand, and a deploy assembly ends
+  with `make docs-build docs-validate` on `deploy` recorded in `BRANCHES.md`.
 
 ## Required Files
 
-- `fork-overlay-workflow.md` explains the local workflow.
+- `fork-overlay-workflow.md` explains the local workflow and the API route
+  documentation rule.
 - `BRANCHES.md` records active overlay branches and what each branch adds.

@@ -105,3 +105,41 @@ switch to the existing `local/<topic>` branch that owns the feature.
 If a change was accidentally made directly on `deploy`, do not continue building
 on that mistake. Create a topical branch for the change, document it in
 `BRANCHES.md`, and only then decide how to repair `deploy`.
+
+## Documenting API Routes
+
+Every new route, and every behaviour change of an existing route (new payload
+fields, new error codes, a power-preset rule), is documented in the topical
+branch that owns it before it is applied to `deploy`. Where it goes depends on
+who the route is for.
+
+Routes made for agents and API tokens (fork endpoints, power-preset operations,
+token and capability features) go to all three places:
+
+1. A Swagger annotation on the handler (`@id`, `@summary`, `@description`,
+   `@param`, `@success`, `@failure`, `@router`) so the route is part of the
+   OpenAPI spec.
+2. The agent cookbook in `api/internal/forkdocs/llms_text.go`: a line in the
+   matching section (stacks, Docker proxy, authentication, ...) and, for fork
+   routes, one in `## Fork extras`.
+3. `api/internal/forkdocs/capabilities.go`: an entry in `Methods` or
+   `DockerProxy`, plus a `Notes` line when a power-preset rule applies.
+
+Routes that only support the fork UI (handlers behind a button, such as remote
+Portainer records or the self-update helper) get a single line in
+`## Fork extras` of `llms_text.go` with method, path, body and response, so an
+agent that meets the route can recognise it. They need no Swagger annotation and
+no `capabilities.go` entry.
+
+The embedded spec `api/internal/forkdocs/swagger.yaml` is generated from the
+assembled tree, because only `deploy` has every handler: run `make docs-build`
+on a checkout of `deploy`, copy `api/docs/swagger.yaml` over
+`api/internal/forkdocs/swagger.yaml` in the topical branch, and commit it there.
+During a deploy assembly run `make docs-build docs-validate` on `deploy` as a
+narrow integration commit so `api/docs/swagger.yaml`, `api/docs/openapi.yaml`
+and `make docs-sync-check` stay in sync, and record it in `BRANCHES.md`.
+
+Verify with `go test ./api/http/handler/ ./api/http/handler/system/ -run
+'Llms|Fork|Capab'`, `pnpm swagger2openapi --warnOnly
+api/internal/forkdocs/swagger.yaml -o /tmp/openapi.yaml` and
+`pnpm swagger-cli validate /tmp/openapi.yaml`.
