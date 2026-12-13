@@ -60,7 +60,7 @@ describe('StackEditorTab - Webhook ID Handling', () => {
 
       const stack = createMockStack({
         Id: 1,
-        Webhook: existingWebhookId,
+        ...withSavedWebhook(existingWebhookId),
       });
 
       renderComponent({ stack });
@@ -87,7 +87,8 @@ describe('StackEditorTab - Webhook ID Handling', () => {
 
       const stack = createMockStack({
         Id: 1,
-        Webhook: '',
+        // The API returns AutoUpdate as null for stacks without a webhook.
+        AutoUpdate: null,
       });
 
       renderComponent({ stack });
@@ -121,7 +122,7 @@ describe('StackEditorTab - Webhook ID Handling', () => {
 
       const stack = createMockStack({
         Id: 1,
-        Webhook: 'existing-webhook-123',
+        ...withSavedWebhook('existing-webhook-123'),
       });
 
       renderComponent({ stack });
@@ -166,7 +167,7 @@ describe('StackEditorTab - Webhook ID Handling', () => {
 
       const stack = createMockStack({
         Id: 1,
-        Webhook: '',
+        AutoUpdate: null,
       });
 
       renderComponent({ stack });
@@ -196,6 +197,19 @@ describe('StackEditorTab - Webhook ID Handling', () => {
     });
   });
 });
+
+function withSavedWebhook(webhookId: string): Partial<Stack> {
+  // Mirrors the API response: the webhook id is stored in AutoUpdate.Webhook,
+  // there is no top-level Webhook field on a stack.
+  return {
+    AutoUpdate: {
+      Interval: '',
+      Webhook: webhookId,
+      ForceUpdate: false,
+      ForcePullImage: false,
+    },
+  };
+}
 
 function renderComponent({ stack }: { stack: Stack }) {
   const user = createMockUsers(1, Role.Admin)[0];

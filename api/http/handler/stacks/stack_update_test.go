@@ -730,3 +730,35 @@ func Test_updateStack_postDeploy_StackFile(t *testing.T) {
 		})
 	}
 }
+
+func Test_updateComposeStack_Webhook(t *testing.T) {
+	t.Parallel()
+	fips.InitFIPS(false)
+
+	webhook := newGuidString(t)
+	payload := &updateComposeStackPayload{
+		StackFileContent: "version: '3'\nservices:\n  web:\n    image: nginx:latest",
+		Webhook:          webhook,
+	}
+	stack := &portainer.Stack{
+		ID:         1,
+		Name:       "test-stack-webhook",
+		EntryPoint: "docker-compose.yml",
+		Type:       portainer.DockerComposeStack,
+	}
+	setup := setupUpdateStackInTxTest(t, stack, payload)
+
+	err := setup.store.UpdateTx(func(tx dataservices.DataStoreTx) error {
+		_, _, _, handlerErr := setup.handler.updateStackInTx(tx, setup.req, setup.stack.ID, setup.endpoint.ID)
+		if handlerErr != nil {
+			return handlerErr
+		}
+		return nil
+	})
+	require.NoError(t, err, "handler should accept Webhook and succeed")
+
+	stored, err := setup.store.Stack().Read(setup.stack.ID)
+	require.NoError(t, err)
+	require.NotNil(t, stored.AutoUpdate)
+	assert.Equal(t, webhook, stored.AutoUpdate.Webhook)
+}
