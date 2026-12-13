@@ -227,7 +227,7 @@ info:
     name: zlib
     url: https://github.com/portainer/portainer/blob/HEAD/LICENSE
   title: PortainerCE API
-  version: 2.45.12
+  version: 2.45.13
 paths:
   /auth:
     post:
@@ -2412,6 +2412,102 @@ paths:
         - ApiKeyAuth: []
         - jwt: []
       summary: De-association an edge environment(endpoint)
+      tags:
+        - endpoints
+  "/endpoints/{id}/containers/{containerId}/logs/text":
+    get:
+      description: >-
+        Streams the logs of a Docker container as a plain text attachment with
+        optional server-side filtering.
+
+        Unlike `GET /api/endpoints/{id}/docker/containers/{id}/logs` the Docker stream headers are removed, so the output is directly readable. `since`, `until` and `tail` are passed to Docker (unix seconds or RFC 3339 timestamps). `grep` is a Go regular expression matched against every line, including the timestamp when `timestamps=1`; `context` adds that many lines before and after each match and `maxLines` caps the number of written lines (0 means no cap). The response is streamed and flushed while Docker is still reading, so containers with gigabytes of logs can be downloaded or searched without loading them into memory; the response is gzipped when the client accepts it. Lines longer than 1 MiB are written as several lines.
+
+        **Access policy**: authenticated. Read-only and Power API tokens are allowed. The same container access check as the Docker proxy applies (resource controls, including those inherited from the service or stack): a container the caller cannot access is reported as not found.
+      operationId: endpointContainerLogsText
+      parameters:
+        - description: endpoint identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - description: container identifier (name or id)
+          in: path
+          name: containerId
+          required: true
+          schema:
+            type: string
+        - description: include stdout (default true)
+          in: query
+          name: stdout
+          schema:
+            type: boolean
+        - description: include stderr (default true)
+          in: query
+          name: stderr
+          schema:
+            type: boolean
+        - description: prefix every line with its RFC 3339 Nano timestamp (default true)
+          in: query
+          name: timestamps
+          schema:
+            type: boolean
+        - description: only logs since this unix timestamp or RFC 3339 date
+          in: query
+          name: since
+          schema:
+            type: string
+        - description: only logs before this unix timestamp or RFC 3339 date
+          in: query
+          name: until
+          schema:
+            type: string
+        - description: number of lines from the end of the log, or all (default all)
+          in: query
+          name: tail
+          schema:
+            type: string
+        - description: Go regular expression; only matching lines are written
+          in: query
+          name: grep
+          schema:
+            type: string
+        - description: match grep case-insensitively (default false)
+          in: query
+          name: ignoreCase
+          schema:
+            type: boolean
+        - description: lines of context before and after each grep match, 0 to 200
+            (default 0)
+          in: query
+          name: context
+          schema:
+            type: integer
+        - description: stop after this many lines, 0 means no limit (default 0)
+          in: query
+          name: maxLines
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: plain text log export
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Invalid request
+        "403":
+          description: Permission denied
+        "404":
+          description: environment or container not found, or container not accessible
+        "500":
+          description: Server error
+      security:
+        - ApiKeyAuth: []
+        - jwt: []
+      summary: Export container logs as plain text
       tags:
         - endpoints
   "/endpoints/{id}/docker/v2/browse/put":
