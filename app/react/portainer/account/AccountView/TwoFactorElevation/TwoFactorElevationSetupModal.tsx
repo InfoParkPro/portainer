@@ -54,6 +54,7 @@ export function TwoFactorElevationSetupModal({
             <FormControl
               inputId="two-factor-own-secret"
               label="Use my own secret (optional, base32)"
+              size="vertical"
             >
               <Input
                 id="two-factor-own-secret"
@@ -115,6 +116,7 @@ export function TwoFactorElevationSetupModal({
                 <FormControl
                   inputId="two-factor-code"
                   label="Code from the authenticator"
+                  size="vertical"
                   className="mt-3"
                 >
                   <Input
