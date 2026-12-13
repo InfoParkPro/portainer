@@ -6,6 +6,7 @@ import { withUIRouter } from '@/react-tools/withUIRouter';
 import { withReactQuery } from '@/react-tools/withReactQuery';
 import { HelmRepositoryDatatable } from '@/react/portainer/account/AccountView/HelmRepositoryDatatable';
 import { AccessTokensDatatable } from '@/react/portainer/account/AccountView/AccessTokensDatatable';
+import { TwoFactorElevation } from '@/react/portainer/account/AccountView/TwoFactorElevation';
 import { ApplicationSettingsWidget } from '@/react/portainer/account/AccountView/ApplicationSettings';
 
 export const accountModule = angular
@@ -30,4 +31,8 @@ export const accountModule = angular
       withUIRouter(withReactQuery(withCurrentUser(AccessTokensDatatable))),
       []
     )
+  )
+  .component(
+    'twoFactorElevationWidget',
+    r2a(withUIRouter(withReactQuery(withCurrentUser(TwoFactorElevation))), [])
   ).name;
