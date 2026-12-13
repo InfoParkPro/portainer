@@ -297,6 +297,7 @@ export function DockerLogsView({
         </Button>
         <LogViewerMenu
           label="Export"
+          align="right"
           icon={<Download className="h-4 w-4" aria-hidden="true" />}
           data-cy="logs-export-menu"
           entries={[

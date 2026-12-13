@@ -592,6 +592,11 @@ input[type='checkbox'] {
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.18);
 }
 
+.log-viewer-menu-right .log-viewer-menu-list {
+  right: 0;
+  left: auto;
+}
+
 .log-viewer-menu-item {
   display: flex;
   align-items: center;

@@ -132,6 +132,11 @@ describe('DockerLogsView', () => {
       expect(screen.getAllByTestId('log-viewer-line')).toHaveLength(3);
     });
 
+    // the Export button sits at the right edge of the page: its menu opens
+    // right-aligned so it stays inside the viewport
+    expect(screen.getByTestId('logs-export-menu').parentElement).toHaveClass(
+      'log-viewer-menu-right'
+    );
     let menu = openMenu('logs-export-menu');
     fireEvent.click(
       within(menu).getByTestId('logs-export-menu-download-visible-lines')
