@@ -21,12 +21,15 @@ export function LogViewerMenu({
   icon,
   entries,
   title,
+  align = 'left',
   'data-cy': dataCy,
 }: {
   label: ReactNode;
   icon?: ReactNode;
   entries: LogViewerMenuEntry[];
   title?: string;
+  /** right for buttons close to the right edge of the page */
+  align?: 'left' | 'right';
   'data-cy'?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -56,7 +59,13 @@ export function LogViewerMenu({
   }, [open]);
 
   return (
-    <div ref={ref} className="dropdown log-viewer-menu">
+    <div
+      ref={ref}
+      className={clsx(
+        'dropdown log-viewer-menu',
+        align === 'right' && 'log-viewer-menu-right'
+      )}
+    >
       <button
         type="button"
         className="btn btn-default btn-sm flex items-center gap-1"
