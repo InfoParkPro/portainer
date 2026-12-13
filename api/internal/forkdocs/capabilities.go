@@ -59,10 +59,11 @@ func Capabilities() CapabilityDocument {
 					"GET non-websocket API routes",
 					"HEAD non-websocket API routes",
 					"OPTIONS non-websocket API routes",
+					"POST /api/users/me/tokens/{keyID}/elevation with a two-factor or recovery code (self-service elevation to manage for 30m or 1h)",
 				},
 				Denied: []string{
 					"GET /api/websocket/*",
-					"POST, PUT, PATCH, DELETE API routes",
+					"POST, PUT, PATCH, DELETE API routes except self-service elevation",
 				},
 			},
 			"power": {
@@ -85,6 +86,7 @@ func Capabilities() CapabilityDocument {
 					"POST /api/endpoints/{id}/docker/{version}/exec/{execID}/resize when the exec target container passes Power exec safety checks",
 					"GET /api/websocket/exec for exec sessions created through an allowed container exec request",
 					"PUT /api/endpoints/{id}/forceupdateservice",
+					"POST /api/users/me/tokens/{keyID}/elevation with a two-factor or recovery code (self-service elevation to manage for 30m or 1h)",
 				},
 				Denied: []string{
 					"GET /api/websocket/* except /api/websocket/exec",
@@ -99,6 +101,9 @@ func Capabilities() CapabilityDocument {
 			"manage": {
 				Description: "Full API token access equivalent to the token owner permissions.",
 				Allowed:     []string{"All API routes allowed by the token owner permissions."},
+				Denied: []string{
+					"While a token is only manage through a temporary elevation (temporaryAccessPreset), it cannot create or edit users, access tokens or two-factor elevation settings",
+				},
 			},
 		},
 		Methods: []MethodCapability{
@@ -108,6 +113,47 @@ func Capabilities() CapabilityDocument {
 				Access:      "API key authentication",
 				Description: "Inspect the API key used for the current request. Returns accessPreset, temporaryAccessPreset, temporaryAccessExpiresAt, and effectiveAccessPreset.",
 				Example:     `curl "https://portainer.example.com/api/users/me/current-api-key" -H "X-API-Key: TOKEN"`,
+			},
+			{
+				Method:      "POST",
+				Path:        "/api/users/me/tokens/{keyID}/elevation",
+				Access:      "API key authentication with any active preset; the token owner must have enabled two-factor elevation (Account → Access tokens)",
+				Description: "Self-service elevation: the token that signs the request gets the manage preset until temporaryAccessExpiresAt (30 minutes or 1 hour). keyID is the id returned by GET /api/users/me/current-api-key. code is a 6-digit TOTP code the owner reads from their authenticator app, or one of the owner's one-time recovery codes. Each code works once and stays valid for about 90 seconds; five invalid codes lock the token for an hour (429). Every attempt is recorded in the activity log (action access_token_elevation). While elevated the token still cannot manage users, access tokens or two-factor settings. A 403 whose message names the access preset means: ask the owner for a fresh code.",
+				Body: map[string]string{
+					"code":     "Required. 6-digit TOTP code or a recovery code.",
+					"duration": "Required. 30m or 1h.",
+				},
+				Example: `curl -X POST "https://portainer.example.com/api/users/me/tokens/7/elevation" -H "X-API-Key: TOKEN" -H "Content-Type: application/json" -d '{"code":"123456","duration":"30m"}'`,
+			},
+			{
+				Method:      "GET",
+				Path:        "/api/users/me/totp",
+				Access:      "Authenticated (token owner, from the UI)",
+				Description: "Two-factor elevation status of the current user: enabled and recoveryCodesRemaining.",
+				Example:     `curl "https://portainer.example.com/api/users/me/totp" -H "X-API-Key: TOKEN"`,
+			},
+			{
+				Method:      "POST",
+				Path:        "/api/users/me/totp/setup",
+				Access:      "Authenticated (token owner, from the UI)",
+				Description: "Start enabling two-factor elevation: returns a new base32 secret (or validates the one supplied in body.secret, so one authenticator entry can serve several instances) and the otpauth:// uri to show as a QR code. Finish with POST /api/users/me/totp/confirm.",
+				Body:        map[string]string{"secret": "Optional base32 setup key; empty generates a new secret."},
+				Example:     `curl -X POST "https://portainer.example.com/api/users/me/totp/setup" -b cookies -H "Content-Type: application/json" -d '{}'`,
+			},
+			{
+				Method:      "POST",
+				Path:        "/api/users/me/totp/confirm",
+				Access:      "Authenticated (token owner, from the UI)",
+				Description: "Finish enabling two-factor elevation by confirming a code generated from the setup secret. Returns the one-time recoveryCodes exactly once.",
+				Body:        map[string]string{"secret": "Secret from setup.", "code": "Current 6-digit code."},
+				Example:     `curl -X POST "https://portainer.example.com/api/users/me/totp/confirm" -b cookies -H "Content-Type: application/json" -d '{"secret":"JBSWY3DPEHPK3PXP","code":"123456"}'`,
+			},
+			{
+				Method:      "DELETE",
+				Path:        "/api/users/me/totp",
+				Access:      "Authenticated (token owner, from the UI)",
+				Description: "Disable two-factor elevation and delete the secret and recovery codes. Running elevations are not affected.",
+				Example:     `curl -X DELETE "https://portainer.example.com/api/users/me/totp" -b cookies`,
 			},
 			{
 				Method:      "GET",
