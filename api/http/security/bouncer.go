@@ -2,7 +2,9 @@ package security
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -310,13 +312,69 @@ func (bouncer *RequestBouncer) mwCheckAPIKeyAccessPreset(next http.Handler) http
 			return
 		}
 
-		if tokenData.APIKeyID != 0 && !apiKeyAccessPresetAllows(tokenData.APIKeyAccessPreset, r.Method, r.URL.Path) {
-			httperror.WriteError(w, http.StatusForbidden, "Access denied", httperrors.ErrUnauthorized)
-			return
+		if tokenData.APIKeyID != 0 {
+			if !apiKeyAccessPresetAllows(tokenData.APIKeyAccessPreset, r.Method, r.URL.Path) {
+				httperror.WriteError(w, http.StatusForbidden, apiKeyAccessDeniedMessage(tokenData.APIKeyAccessPreset), httperrors.ErrUnauthorized)
+				return
+			}
+
+			// A token that only reached manage through a temporary elevation must not be
+			// able to turn the elevation into a permanent one (new keys, user roles, two-factor settings).
+			if tokenData.APIKeyAccessPreset == portainer.APIKeyAccessPresetManage && isAPIKeyPersistenceRequest(r.Method, r.URL.Path) {
+				apiKey, err := bouncer.apiKeyService.GetAPIKey(tokenData.APIKeyID)
+				if err != nil || apiKey.AccessPreset != portainer.APIKeyAccessPresetManage {
+					httperror.WriteError(w, http.StatusForbidden, "Access denied: an access token elevated temporarily to manage cannot manage users, access tokens or two-factor settings", httperrors.ErrUnauthorized)
+					return
+				}
+			}
 		}
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// apiKeyAccessDeniedMessage explains a preset denial, including the way out for agents:
+// the token owner can temporarily elevate the token to manage.
+func apiKeyAccessDeniedMessage(preset portainer.APIKeyAccessPreset) string {
+	if preset == portainer.APIKeyAccessPresetDisabled {
+		return "Access denied: this access token is disabled"
+	}
+
+	return fmt.Sprintf(
+		"Access denied: the %q access preset of this access token does not allow this request. Ask the token owner to temporarily elevate it to \"manage\": Account → Access tokens, or POST /api/users/me/tokens/{keyID}/elevation with a two-factor code",
+		preset,
+	)
+}
+
+// apiUserPathMatches matches /users/{id} paths (numeric or "me" id) with the given suffix segments.
+var (
+	apiUserTokensPath     = regexp.MustCompile(`^/users/[^/]+/tokens$`)
+	apiUserTokenPath      = regexp.MustCompile(`^/users/[^/]+/tokens/[^/]+$`)
+	apiUserPath           = regexp.MustCompile(`^/users/[^/]+$`)
+	apiUserTotpPathPrefix = "/users/me/totp"
+)
+
+// isAPIKeyPersistenceRequest reports whether a mutating request could make a temporary elevation
+// permanent or give the token two-factor control: creating or editing users, access tokens and
+// two-factor elevation settings.
+func isAPIKeyPersistenceRequest(method string, path string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+
+	normalizedPath := normalizeAPIPath(path)
+
+	switch method {
+	case http.MethodPost:
+		return normalizedPath == "/users" || apiUserTokensPath.MatchString(normalizedPath) || strings.HasPrefix(normalizedPath, apiUserTotpPathPrefix)
+	case http.MethodPut:
+		return apiUserPath.MatchString(normalizedPath) || apiUserTokenPath.MatchString(normalizedPath)
+	case http.MethodDelete:
+		return strings.HasPrefix(normalizedPath, apiUserTotpPathPrefix)
+	}
+
+	return false
 }
 
 func apiKeyAccessPresetAllows(preset portainer.APIKeyAccessPreset, method string, path string) bool {
@@ -326,13 +384,21 @@ func apiKeyAccessPresetAllows(preset portainer.APIKeyAccessPreset, method string
 	case portainer.APIKeyAccessPresetDisabled:
 		return false
 	case portainer.APIKeyAccessPresetReadOnly:
-		return isReadOnlyAPIKeyRequest(method, path)
+		return isReadOnlyAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path)
 	case portainer.APIKeyAccessPresetPower:
-		return isReadOnlyAPIKeyRequest(method, path) || isPowerAPIKeyRequest(method, path)
+		return isReadOnlyAPIKeyRequest(method, path) || isPowerAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path)
 	default:
 		return false
 	}
 }
+
+// isAccessTokenElevationRequest matches the endpoint an access token uses to elevate itself with a
+// two-factor code; it is allowed for every active preset.
+func isAccessTokenElevationRequest(method string, path string) bool {
+	return method == http.MethodPost && apiAccessTokenElevationPath.MatchString(normalizeAPIPath(path))
+}
+
+var apiAccessTokenElevationPath = regexp.MustCompile(`^/users/me/tokens/[^/]+/elevation$`)
 
 func isReadOnlyAPIKeyRequest(method string, path string) bool {
 	if strings.HasPrefix(normalizeAPIPath(path), "/websocket/") {

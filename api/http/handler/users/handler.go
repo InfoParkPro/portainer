@@ -8,6 +8,7 @@ import (
 	"github.com/portainer/portainer/api/apikey"
 	"github.com/portainer/portainer/api/dataservices"
 	"github.com/portainer/portainer/api/http/security"
+	"github.com/portainer/portainer/api/internal/audit"
 	"github.com/portainer/portainer/api/internal/authorization"
 	"github.com/portainer/portainer/api/kubernetes/cli"
 	httperror "github.com/portainer/portainer/pkg/libhttp/error"
@@ -25,6 +26,8 @@ var (
 
 func hideFields(user *portainer.User) {
 	user.Password = ""
+	user.TotpSecret = nil
+	user.TotpRecoveryCodes = nil
 }
 
 // Handler is the HTTP handler used to handle user operations.
@@ -32,6 +35,7 @@ type Handler struct {
 	*mux.Router
 	bouncer                 security.BouncerService
 	apiKeyService           apikey.APIKeyService
+	elevationFailures       *elevationFailureTracker
 	DataStore               dataservices.DataStore
 	CryptoService           portainer.CryptoService
 	passwordStrengthChecker security.PasswordStrengthChecker
@@ -49,6 +53,7 @@ func NewHandler(bouncer security.BouncerService, rateLimiter *security.RateLimit
 		bouncer:                 bouncer,
 		apiKeyService:           apiKeyService,
 		passwordStrengthChecker: passwordStrengthChecker,
+		elevationFailures:       newElevationFailureTracker(),
 	}
 
 	adminRouter := h.NewRoute().Subrouter()
@@ -78,6 +83,15 @@ func NewHandler(bouncer security.BouncerService, rateLimiter *security.RateLimit
 	restrictedRouter.Handle("/users/{id}/tokens", rateLimiter.LimitAccess(httperror.LoggerHandler(h.userCreateAccessToken))).Methods(http.MethodPost)
 	restrictedRouter.Handle("/users/{id}/tokens/{keyID}", httperror.LoggerHandler(h.userUpdateAccessToken)).Methods(http.MethodPut)
 	restrictedRouter.Handle("/users/{id}/tokens/{keyID}", httperror.LoggerHandler(h.userRemoveAccessToken)).Methods(http.MethodDelete)
+	authenticatedRouter.Handle("/users/me/totp", httperror.LoggerHandler(h.userTotpInspect)).Methods(http.MethodGet)
+	authenticatedRouter.Handle("/users/me/totp", httperror.LoggerHandler(h.userTotpDelete)).Methods(http.MethodDelete)
+	authenticatedRouter.Handle("/users/me/totp/setup", rateLimiter.LimitAccess(httperror.LoggerHandler(h.userTotpSetup))).Methods(http.MethodPost)
+	authenticatedRouter.Handle("/users/me/totp/confirm", rateLimiter.LimitAccess(httperror.LoggerHandler(h.userTotpConfirm))).Methods(http.MethodPost)
+	authenticatedRouter.Handle("/users/me/tokens/{keyID}/elevation", rateLimiter.LimitAccess(
+		audit.Middleware(func() dataservices.DataStore { return h.DataStore }, "access_token_elevation", "duration")(
+			httperror.LoggerHandler(h.userElevateAccessToken),
+		),
+	)).Methods(http.MethodPost)
 	restrictedRouter.Handle("/users/{id}/memberships", httperror.LoggerHandler(h.userMemberships)).Methods(http.MethodGet)
 	restrictedRouter.Handle("/users/{id}/effective-access", httperror.LoggerHandler(h.userEffectiveAccess)).Methods(http.MethodGet)
 	authenticatedRouter.Handle("/users/{id}/passwd", rateLimiter.LimitAccess(httperror.LoggerHandler(h.userUpdatePassword))).Methods(http.MethodPut)
