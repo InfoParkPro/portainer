@@ -173,6 +173,13 @@ func Capabilities() CapabilityDocument {
 				Example: `curl -X PUT "https://portainer.example.com/api/endpoints/1/forceupdateservice" -H "X-API-Key: TOKEN" -H "Content-Type: application/json" --data '{"serviceID":"app_web","pullImage":true}'`,
 			},
 			{
+				Method:      "GET",
+				Path:        "/api/endpoints/{id}/containers/{containerId}/logs/text",
+				Access:      "Read-only, Power, Manage",
+				Description: "Export container logs as plain text: Docker stream headers removed, optional server-side grep (Go regular expression with ignoreCase and context), since/until/tail passed to Docker, maxLines cap. Streamed and gzipped when accepted, so multi-gigabyte logs download without loading them into memory. Same container access check as the Docker proxy: an inaccessible container is 404.",
+				Example:     `curl -H "X-API-Key: TOKEN" "https://portainer.example.com/api/endpoints/1/containers/app_web/logs/text?grep=error&context=3" -o app.log`,
+			},
+			{
 				Method:      "POST",
 				Path:        "/api/stacks/webhooks/{webhookID}",
 				Access:      "Public webhook secret URL",
@@ -272,7 +279,8 @@ func Capabilities() CapabilityDocument {
 			"Stack creation is only available at POST /api/stacks/create/{type}/{method}; POST /api/stacks is the list route and returns 405. The full agent cookbook with every route is at GET /llms.txt and the complete OpenAPI 2.0 specification at GET /api/docs/openapi.yaml.",
 			"Do not call generic Docker service update with Power tokens; use /api/endpoints/{id}/forceupdateservice instead.",
 			"Power tokens cannot edit stack files with PUT /api/stacks/{id}; for file-based compose and swarm stacks use POST /api/stacks/{id}/forceupdate, which redeploys the stored definition.",
-			"Stack webhook ids are stored in AutoUpdate.Webhook of GET /api/stacks/{id}; there is no top-level Webhook field on the stack object.",
+			"Stack webhook ids are stored in AutoUpdate.Webhook of GET /api/stacks/{id} (empty for callers who cannot update the stack); there is no top-level Webhook field on the stack object.",
+			"The Docker proxy log routes return the multiplexed Docker stream; for plain text, a server-side grep or the complete log use /api/endpoints/{id}/containers/{containerId}/logs/text.",
 			"A failed PUT /api/stacks/{id} deploy keeps the submitted StackFileContent as the stored file (GET /api/stacks/{id}/file) instead of rolling it back; fix the content and PUT again.",
 			"Routes that only support the fork UI (/api/remote_portainers/*, /api/system/self-update/*) have no Swagger annotation, are not in the OpenAPI spec and are not listed here; their methods, paths and bodies are in the Fork extras section of llms.txt. The discovery routes /llms.txt, /api/docs/openapi.yaml and /api/system/fork-capabilities are likewise outside the OpenAPI spec.",
 			"Power token Docker exec checks are performed at request time against the current container inspect data, not from a cached allowlist.",

@@ -65,7 +65,7 @@ Requests through BASE_DOCKER behave like the Docker Engine API of the target hos
 Containers:
 - List: GET BASE_DOCKER/containers/json?all=true
 - Inspect: GET BASE_DOCKER/containers/{containerID}/json
-- Logs: GET BASE_DOCKER/containers/{containerID}/logs?stdout=true&stderr=true&tail=200
+- Logs: GET BASE_DOCKER/containers/{containerID}/logs?stdout=true&stderr=true&tail=200 returns the Docker multiplexed stream (8-byte frame headers before every chunk unless the container has a TTY). For plain text, a server-side grep or the complete log use GET /api/endpoints/{id}/containers/{containerID}/logs/text (see Fork extras).
 - Lifecycle: POST .../start, .../stop, .../restart, .../kill, .../pause, .../unpause
 - Rename: POST BASE_DOCKER/containers/{containerID}/rename?name=newname
 - Delete: DELETE BASE_DOCKER/containers/{containerID}?force=true
@@ -173,6 +173,7 @@ Restrict who may see or use a specific resource:
 - Self-update: GET /api/system/self-update/plan (admin) checks whether this instance runs as a plain Docker container; POST /api/system/self-update/start {"targetImage": "..."} starts a helper container that replaces it and keeps the old container for manual rollback.
 - Current API key introspection: GET /api/users/me/current-api-key.
 - Activity log (admin): GET /api/useractivity/logs records who did what, when, and with which API key: stack create/update/delete/redeploy, public stack webhook redeploy (username "webhook"), PUT /api/endpoints/{id}/forceupdateservice, and image pulls/imports through the Docker proxy. Query: offset, limit, sortBy (Context, Action, Timestamp, Username), sortDesc, keyword, after, before (unix seconds). payload is base64-encoded JSON with the request details, success, image/digest and error fields. CSV export: GET /api/useractivity/logs.csv with the same query (limit=0 for all).
+- Container logs as text: GET /api/endpoints/{id}/containers/{containerID}/logs/text streams a plain text attachment of the container logs (gzipped when the client accepts it) with the Docker stream headers removed. Query: stdout, stderr (default true), timestamps (default true, RFC 3339 Nano prefix on every line), since, until (unix seconds or RFC 3339), tail (number of lines or all, default all), grep (Go regular expression matched against the whole line), ignoreCase, context (0-200 lines before and after each match), maxLines (0 means no cap). Use it to download or search a whole log, even gigabytes, without loading it into memory: the response is chunked and flushed while Docker is still reading.
 - WebSocket routes (/api/websocket/attach, /api/websocket/exec, /api/websocket/pod, /api/websocket/kubernetes-shell) serve browser sessions; agents should use the Docker proxy exec flow instead.
 
 ## Common gotchas
