@@ -12,6 +12,8 @@ import { configsModule } from './configs';
 import { imagesModule } from './images';
 import { stacksModule } from './stacks';
 import { networksModule } from './networks';
+import { servicesModule } from './services';
+import { tasksModule } from './tasks';
 
 export const viewsModule = angular
   .module('portainer.docker.react.views', [
@@ -20,6 +22,8 @@ export const viewsModule = angular
     imagesModule,
     stacksModule,
     networksModule,
+    servicesModule,
+    tasksModule,
   ])
   .component(
     'dockerDashboardView',

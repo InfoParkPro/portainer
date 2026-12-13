@@ -3,10 +3,8 @@ import { createService } from '@/react/docker/services/queries/useCreateServiceM
 import { getService } from '@/react/docker/services/queries/useService';
 import { getServices } from '@/react/docker/services/queries/useServices';
 import { updateService } from '@/react/docker/services/queries/useUpdateServiceMutation';
-import { getServiceLogs } from '@/react/docker/services/queries/useServiceLogs';
 
 import { ServiceViewModel } from '../models/service';
-import { formatLogs } from '../helpers/logHelper';
 
 angular.module('portainer.docker').factory('ServiceService', ServiceServiceFactory);
 
@@ -20,7 +18,6 @@ function ServiceServiceFactory(AngularToReact) {
     remove: useAxios(injectEnvironmentId(removeServiceAngularJS)), // service edit
     update: useAxios(injectEnvironmentId(updateServiceAngularJS)), // service edit
     create: useAxios(injectEnvironmentId(createServiceAngularJS)), // service create
-    logs: useAxios(injectEnvironmentId(serviceLogsAngularJS)), // service logs
   };
 
   /**
@@ -74,25 +71,5 @@ function ServiceServiceFactory(AngularToReact) {
    */
   async function createServiceAngularJS(environmentId, config, registryId) {
     return createService({ environmentId, config, registryId });
-  }
-
-  /**
-   * @param {EnvironmentId} environmentId Injected
-   * @param {ServiceId} id
-   * @param {boolean?} stdout
-   * @param {boolean?} stderr
-   * @param {boolean?} timestamps
-   * @param {number?} since
-   * @param {number?} tail
-   */
-  async function serviceLogsAngularJS(environmentId, id, stdout = false, stderr = false, timestamps = false, since = 0, tail = 'all') {
-    const data = await getServiceLogs(environmentId, id, {
-      since,
-      stderr,
-      stdout,
-      tail,
-      timestamps,
-    });
-    return formatLogs(data, { stripHeaders: true, withTimestamps: !!timestamps });
   }
 }

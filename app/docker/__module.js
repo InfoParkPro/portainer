@@ -396,8 +396,7 @@ angular.module('portainer.docker', ['portainer.app', reactModule]).config([
       url: '/logs',
       views: {
         'content@': {
-          templateUrl: './views/services/logs/servicelogs.html',
-          controller: 'ServiceLogsController',
+          component: 'serviceLogsView',
         },
       },
     };
@@ -496,8 +495,7 @@ angular.module('portainer.docker', ['portainer.app', reactModule]).config([
       url: '/logs',
       views: {
         'content@': {
-          templateUrl: './views/tasks/logs/tasklogs.html',
-          controller: 'TaskLogsController',
+          component: 'taskLogsView',
         },
       },
     };

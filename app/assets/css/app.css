@@ -529,7 +529,15 @@ input[type='checkbox'] {
   background-color: var(--bg-log-viewer-color);
 }
 
-.log_viewer.wrap_lines {
+.log_viewer .line {
+  font-family: var(--font-family-monospace, monospace);
+  white-space: pre;
+  /* off-screen lines are not rendered, so thousands of lines stay cheap */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 18px;
+}
+
+.log_viewer.wrap_lines .line {
   white-space: pre-wrap;
 }
 
