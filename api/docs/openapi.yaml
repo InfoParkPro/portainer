@@ -74,6 +74,35 @@ info:
     Authentication and an administrator role are both required.
 
 
+    # InfoPark fork offline discovery
+
+
+    This build may run in offline organizations where external documentation is not available.
+
+
+    Agents and local LLM tools should start with:
+
+
+    ```
+
+    GET /llms.txt
+
+    ```
+
+
+    For machine-readable fork capabilities, use:
+
+
+    ```
+
+    GET /api/system/fork-capabilities
+
+    ```
+
+
+    The capabilities document describes InfoPark fork additions, API token access presets (`disabled`, `read_only`, `power`, `manage`), Power-token allowed operations, and special endpoints such as service force update, stack webhooks, remote Portainer management, and Portainer self-update.
+
+
     # Execute Docker requests
 
 
@@ -160,6 +189,40 @@ info:
     eyJyZWdpc3RyeUlkIjoxfQ==
 
     ```
+
+
+    # InfoPark API token access presets
+
+
+    API keys can use one of these access presets: `disabled`, `read_only`, `power`,
+
+    or `manage`.
+
+
+    The `power` preset allows read requests, stack start/stop, selected container
+
+    lifecycle actions, service force updates through
+
+    `PUT /api/endpoints/{id}/forceupdateservice`, and restricted Docker exec access
+
+    through Docker exec create/start/resize operations.
+
+
+    Restricted Docker exec access requires the target container to have this label:
+
+
+    ```
+
+    portainer.infopark.power.exec=true
+
+    ```
+
+
+    Even with the label, exec is denied for containers with dangerous host access,
+
+    including Docker socket mounts, privileged mode, selected host system mounts, and
+
+    `SYS_ADMIN`.
   license:
     name: zlib
     url: https://github.com/portainer/portainer/blob/HEAD/LICENSE
@@ -9815,6 +9878,45 @@ paths:
       summary: Retrieve the content of the Stack file for the specified stack
       tags:
         - stacks
+  "/stacks/{id}/forceupdate":
+    post:
+      description: |-
+        Redeploys the stored stack definition with image pull. The
+        definition cannot be changed through this endpoint, so a Power
+        API token can refresh containers without editing the stack.
+        **Access policy**: authenticated
+      operationId: StackForceUpdate
+      parameters:
+        - description: Stack identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/portainer.Stack"
+        "400":
+          description: Invalid request
+        "403":
+          description: Permission denied
+        "404":
+          description: Stack not found
+        "409":
+          description: Stack deployment is already in progress or stack author user is
+            missing
+        "500":
+          description: Server error
+      security:
+        - ApiKeyAuth: []
+        - jwt: []
+      summary: Re-pull images and redeploy a file-based stack
+      tags:
+        - stacks
   "/stacks/{id}/git":
     post:
       description: >-
@@ -11225,6 +11327,106 @@ paths:
       summary: Upload TLS files
       tags:
         - upload
+  /useractivity/logs:
+    get:
+      description: |-
+        List user activity logs, newest entries by default.
+        **Access policy**: administrator
+      operationId: UserActivityLogs
+      parameters:
+        - description: Logs to skip
+          in: query
+          name: offset
+          schema:
+            type: integer
+        - description: Maximum number of logs to return
+          in: query
+          name: limit
+          schema:
+            type: integer
+        - description: Sort logs by Context, Action, Timestamp or Username
+          in: query
+          name: sortBy
+          schema:
+            type: string
+        - description: Sort order (true for descending)
+          in: query
+          name: sortDesc
+          schema:
+            type: boolean
+        - description: Keyword filter
+          in: query
+          name: keyword
+          schema:
+            type: string
+        - description: Start of the time range (unix timestamp in seconds)
+          in: query
+          name: after
+          schema:
+            type: integer
+        - description: End of the time range (unix timestamp in seconds)
+          in: query
+          name: before
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/useractivity.userActivityLogsResponse"
+        "500":
+          description: Server error
+      security:
+        - ApiKeyAuth: []
+        - jwt: []
+      summary: List user activity logs
+      tags:
+        - users
+  /useractivity/logs.csv:
+    get:
+      description: |-
+        Export all user activity logs matching the query as a CSV file.
+        **Access policy**: administrator
+      operationId: UserActivityLogsExport
+      parameters:
+        - description: Sort logs by Context, Action, Timestamp or Username
+          in: query
+          name: sortBy
+          schema:
+            type: string
+        - description: Sort order (true for descending)
+          in: query
+          name: sortDesc
+          schema:
+            type: boolean
+        - description: Keyword filter
+          in: query
+          name: keyword
+          schema:
+            type: string
+        - description: Start of the time range (unix timestamp in seconds)
+          in: query
+          name: after
+          schema:
+            type: integer
+        - description: End of the time range (unix timestamp in seconds)
+          in: query
+          name: before
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+        "500":
+          description: Server error
+      security:
+        - ApiKeyAuth: []
+        - jwt: []
+      summary: Export user activity logs as CSV
+      tags:
+        - users
   /users:
     get:
       description: >-
@@ -15829,6 +16031,10 @@ components:
           description: Autoupdate job id
           example: "15"
           type: string
+        LastWebhookInvoke:
+          description: Last time the webhook was accepted for execution
+          example: 1700000000
+          type: integer
         Webhook:
           description: A UUID generated from client
           example: 05de31a2-79fa-4644-9c12-faa67e5c49f0
@@ -19097,6 +19303,10 @@ components:
              web:
              image:nginx
           type: string
+        Webhook:
+          description: A UUID to identify a webhook. The stack will be force updated and
+            pull the latest image when the webhook is invoked.
+          type: string
       required:
         - Name
         - StackFileContent
@@ -19516,6 +19726,10 @@ components:
           description: Swarm cluster identifier
           example: jpofkc0i9uo9wtx1zesuk649w
           type: string
+        Webhook:
+          description: A UUID to identify a webhook. The stack will be force updated and
+            pull the latest image when the webhook is invoked.
+          type: string
       required:
         - Name
         - StackFileContent
@@ -19627,6 +19841,10 @@ components:
              services:
              web:
              image:nginx
+          type: string
+        Webhook:
+          description: A UUID to identify a webhook. The stack will be force updated and
+            pull the latest image when the webhook is invoked.
           type: string
       type: object
     stats.ContainerStats:
@@ -19808,6 +20026,42 @@ components:
 
             children.
           type: object
+      type: object
+    useractivity.activityLogResponse:
+      properties:
+        action:
+          example: stack_update
+          type: string
+        apiKey:
+          example: ci-bot
+          type: string
+        apiKeyId:
+          example: 1
+          type: integer
+        context:
+          example: my-environment
+          type: string
+        id:
+          example: 1
+          type: integer
+        payload:
+          type: string
+        timestamp:
+          example: 1710000000
+          type: integer
+        username:
+          example: admin
+          type: string
+      type: object
+    useractivity.userActivityLogsResponse:
+      properties:
+        logs:
+          items:
+            $ref: "#/components/schemas/useractivity.activityLogResponse"
+          type: array
+        totalCount:
+          example: 1
+          type: integer
       type: object
     users.AccessLocation:
       enum:
