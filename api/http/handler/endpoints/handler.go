@@ -96,6 +96,8 @@ func NewHandler(bouncer security.BouncerService) *Handler {
 	h.Handle("/endpoints/global-key", bouncer.PublicAccess(httperror.LoggerHandler(h.endpointCreateGlobalKey))).Methods(http.MethodPost)
 	h.Handle("/endpoints/{id}/forceupdateservice",
 		bouncer.AuthenticatedAccess(httperror.LoggerHandler(h.endpointForceUpdateService))).Methods(http.MethodPut)
+	h.Handle("/endpoints/{id}/containers/{containerId}/logs/text",
+		bouncer.AuthenticatedAccess(httperror.LoggerHandler(h.endpointContainerLogsText))).Methods(http.MethodGet)
 
 	// DEPRECATED
 	h.Handle("/endpoints/{id}/status", bouncer.PublicAccess(httperror.LoggerHandler(h.endpointStatusInspect))).Methods(http.MethodGet)
