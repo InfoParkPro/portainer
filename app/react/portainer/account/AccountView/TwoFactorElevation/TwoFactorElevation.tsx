@@ -6,6 +6,7 @@ import * as notifications from '@/portainer/services/notifications';
 import { Badge } from '@@/Badge';
 import { Button } from '@@/buttons';
 import { confirmDestructive } from '@@/modals/confirm';
+import { buildConfirmButton } from '@@/modals/utils';
 import { TextTip } from '@@/Tip/TextTip';
 import { Widget, WidgetBody, WidgetTitle } from '@@/Widget';
 
@@ -70,11 +71,12 @@ export function TwoFactorElevation() {
                         title: 'Disable two-factor elevation?',
                         message:
                           'Agents will no longer be able to elevate their access tokens with a code. Running elevations are not affected. The secret and the recovery codes are deleted.',
-                        confirmButton: {
-                          label: 'Disable',
-                          color: 'danger',
-                          dataCy: 'two-factor-elevation-confirm-disable',
-                        },
+                        confirmButton: buildConfirmButton(
+                          'Disable',
+                          'danger',
+                          0,
+                          'two-factor-elevation-confirm-disable'
+                        ),
                       });
                       if (!confirmed) {
                         return;
