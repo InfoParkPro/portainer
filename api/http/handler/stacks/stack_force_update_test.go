@@ -32,7 +32,7 @@ func newStackForceUpdateHandler(t *testing.T) (*Handler, *datastore.Store) {
 	}))
 	require.NoError(t, store.Endpoint().Create(&portainer.Endpoint{ID: 1}))
 
-	h := NewHandler(testhelpers.NewTestRequestBouncer())
+	h := NewHandler(testhelpers.NewTestRequestBouncer(), nil)
 	h.DataStore = store
 	h.StackDeployer = testhelpers.NewTestStackDeployer()
 
@@ -124,7 +124,7 @@ func TestStackForceUpdate_NoEndpointAccess_ReturnsForbidden(t *testing.T) {
 	_, store := datastore.MustNewTestStore(t, true, false)
 	require.NoError(t, store.Endpoint().Create(&portainer.Endpoint{ID: 1}))
 
-	h := NewHandler(endpointDeniedBouncer{testhelpers.NewTestRequestBouncer()})
+	h := NewHandler(endpointDeniedBouncer{testhelpers.NewTestRequestBouncer()}, nil)
 	h.DataStore = store
 	h.StackDeployer = testhelpers.NewTestStackDeployer()
 
