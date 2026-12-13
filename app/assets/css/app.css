@@ -521,39 +521,312 @@ input[type='checkbox'] {
   margin-bottom: 5px;
 }
 
+.log-viewer_widget {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-viewer_widget:fullscreen {
+  height: 100vh;
+  padding: 12px;
+  overflow: auto;
+  background-color: var(--bg-widget-color);
+}
+
+.log-viewer_widget:fullscreen .widget {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.log-viewer_body {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-viewer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+
+.log-viewer-toolbar .btn {
+  margin-left: 0;
+}
+
+.log-viewer-search {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+
+.log-viewer-shortcut {
+  color: var(--text-muted-color, #777);
+  font-family: monospace;
+}
+
+.log-viewer-select {
+  width: auto;
+  min-width: 110px;
+}
+
+.log-viewer-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.log-viewer-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  min-width: 220px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--border-widget);
+  border-radius: 6px;
+  background-color: var(--bg-widget-color);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.18);
+}
+
+.log-viewer-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main-color);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.log-viewer-menu-item:hover,
+.log-viewer-menu-item:focus-visible {
+  background-color: var(--bg-hover-table-color);
+}
+
+.log-viewer-menu-item:disabled {
+  color: var(--text-muted-color);
+  cursor: not-allowed;
+}
+
+.log-viewer-menu-item-checked {
+  font-weight: 600;
+}
+
+.log-viewer-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px 8px;
+  font-size: 13px;
+}
+
+.log-viewer-status > * {
+  flex: 0 0 auto;
+}
+
+.log-viewer-status > .log-viewer-selection,
+.log-viewer-status > [data-cy='logs-status'] {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+.log-viewer-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--bg-log-line-selected-color);
+}
+
+.log-viewer-error {
+  padding: 0 12px 8px;
+}
+
+/* the log area fills the rest of the page; fullscreen makes it the viewport */
+.log-viewer-area {
+  height: calc(100vh - 320px);
+  min-height: 320px;
+}
+
+.log-viewer_widget:fullscreen .log-viewer-area,
+.log-viewer_widget_fullscreen:not(:fullscreen) .log-viewer-area {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* in-page fallback when the browser denies the Fullscreen API */
+.log-viewer_widget_fullscreen:not(:fullscreen) {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  padding: 12px;
+  background-color: var(--bg-widget-color);
+}
+
+.log-viewer_widget_fullscreen:not(:fullscreen) .widget {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.log_viewer_wrapper {
+  position: relative;
+  height: 100%;
+}
+
 .log_viewer {
   height: 100%;
-  overflow-y: scroll;
+  overflow: auto;
   color: var(--text-log-viewer-color);
-  font-size: 0.85em;
+  font-family: var(--font-family-monospace, monospace);
+  font-size: 13px;
   background-color: var(--bg-log-viewer-color);
 }
 
 .log_viewer .line {
-  font-family: var(--font-family-monospace, monospace);
+  display: flex;
+  align-items: flex-start;
+  padding: 1px 12px;
   white-space: pre;
+  cursor: default;
+  /* lines are selected by click, shift click and the copy buttons, not by
+     dragging over the text */
+  user-select: none;
   /* off-screen lines are not rendered, so thousands of lines stay cheap */
   content-visibility: auto;
-  contain-intrinsic-size: auto 18px;
+  contain-intrinsic-size: auto 21px;
 }
 
 .log_viewer.wrap_lines .line {
   white-space: pre-wrap;
 }
 
-.log_viewer .inner_line {
-  padding: 0 15px;
-  cursor: pointer;
-  margin-bottom: 0;
-}
-
-.log_viewer .inner_line:empty::after {
-  content: '.';
-  visibility: hidden;
+.log_viewer .line_hovered {
+  background-color: var(--bg-hover-table-color);
 }
 
 .log_viewer .line_selected {
   background-color: var(--bg-log-line-selected-color);
+}
+
+.log_viewer .log_time {
+  flex: 0 0 100px;
+  padding-right: 14px;
+  color: var(--text-muted-color, #777);
+  user-select: none;
+}
+
+.log_viewer .log_message {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.log_viewer .log_message_muted {
+  opacity: 0.55;
+}
+
+.log_duplicates {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  border: 1px solid var(--border-widget);
+  border-radius: 9px;
+  background-color: var(--bg-widget-color);
+  color: var(--text-muted-color, #777);
+}
+
+.log_duplicates:hover {
+  color: var(--text-main-color);
+}
+
+.log_highlight-search {
+  padding: 0 1px;
+  border-radius: 2px;
+  background-color: #feee95;
+  color: #42360d;
+}
+
+.log_highlight-error {
+  color: #d92d20;
+  font-weight: 600;
+}
+
+.log_highlight-warning {
+  color: #dc6803;
+  font-weight: 600;
+}
+
+.log_highlight-info {
+  color: #026aa2;
+  font-weight: 600;
+}
+
+.log_highlight-debug {
+  color: #667085;
+}
+
+[theme='dark'] .log_highlight-search {
+  background-color: #8a6d1a;
+  color: #fffbeb;
+}
+
+[theme='dark'] .log_highlight-error {
+  color: #f97066;
+}
+
+[theme='dark'] .log_highlight-warning {
+  color: #fdb022;
+}
+
+[theme='dark'] .log_highlight-info {
+  color: #36bffa;
+}
+
+[theme='dark'] .log_highlight-debug {
+  color: #98a2b3;
+}
+
+.log_viewer_new_lines {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background-color: var(--blue-7);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.log-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--grey-7);
+}
+
+.log-live-dot-on {
+  background-color: var(--green-2);
 }
 
 .tag:not(.token) {
