@@ -39,6 +39,8 @@ export type DockerLogsState = {
   hasEarlier: boolean;
   loadingEarlier: boolean;
   lastUpdated: Date | null;
+  /** number of lines appended by updates since the window was loaded */
+  appendedTotal: number;
   /** reloads the window from scratch */
   refresh: () => void;
   /** loads the lines before the first loaded one */
@@ -62,6 +64,7 @@ export function useDockerLogs(settings: DockerLogsSettings): DockerLogsState {
   const [hasEarlier, setHasEarlier] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [appendedTotal, setAppendedTotal] = useState(0);
 
   // the callbacks read the latest values through refs that are synced after
   // every render, so a request that completes late uses current settings
@@ -164,6 +167,7 @@ export function useDockerLogs(settings: DockerLogsSettings): DockerLogsState {
       );
       nextIdRef.current = merged.nextId;
       setLines(merged.lines);
+      setAppendedTotal((total) => total + merged.added);
       setError(null);
       setLastUpdated(new Date());
     } catch (e) {
@@ -294,6 +298,7 @@ export function useDockerLogs(settings: DockerLogsSettings): DockerLogsState {
     hasEarlier,
     loadingEarlier,
     lastUpdated,
+    appendedTotal,
     refresh,
     loadEarlier,
   };

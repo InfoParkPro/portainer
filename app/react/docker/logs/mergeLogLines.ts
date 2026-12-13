@@ -5,12 +5,15 @@ type MergeResult = {
   lines: LogLine[];
   /** next free line id */
   nextId: number;
+  /** number of incoming lines that were added */
+  added: number;
 };
 
 function withIds(lines: LogLine[], nextId: number): MergeResult {
   return {
     lines: lines.map((line, index) => ({ ...line, id: `${nextId + index}` })),
     nextId: nextId + lines.length,
+    added: lines.length,
   };
 }
 
@@ -32,13 +35,14 @@ export function appendLines(
       !line.timestamp || !last || compareTimestamps(line.timestamp, last) > 0
   );
 
-  const { lines, nextId: after } = withIds(added, nextId);
-  const merged = [...current, ...lines];
+  const numbered = withIds(added, nextId);
+  const merged = [...current, ...numbered.lines];
   const limit = lineCount + extraCount;
 
   return {
     lines: merged.length > limit ? merged.slice(merged.length - limit) : merged,
-    nextId: after,
+    nextId: numbered.nextId,
+    added: numbered.added,
   };
 }
 
@@ -50,14 +54,18 @@ export function prependLines(
   current: LogLine[],
   incoming: LogLine[],
   nextId: number
-): MergeResult & { added: number } {
+): MergeResult {
   const first = current[0]?.timestamp;
   const added = incoming.filter(
     (line) =>
       !line.timestamp || !first || compareTimestamps(line.timestamp, first) < 0
   );
 
-  const { lines, nextId: after } = withIds(added, nextId);
+  const numbered = withIds(added, nextId);
 
-  return { lines: [...lines, ...current], nextId: after, added: added.length };
+  return {
+    lines: [...numbered.lines, ...current],
+    nextId: numbered.nextId,
+    added: numbered.added,
+  };
 }
