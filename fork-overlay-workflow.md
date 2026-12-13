@@ -5,8 +5,8 @@ simple while preserving local changes as small, named branches.
 
 ## Branch Roles
 
-- `base/portainer-2.45.1` is the only normal overlay base for this fork. It must
-  point exactly at `upstream release tag 2.45.1`.
+- `base/portainer-2.45.5` is the only normal overlay base for this fork. It must
+  point exactly at `upstream release tag 2.45.5`.
 - `local/<topic>` branches contain private fork changes. One branch equals one
   logical change.
 - `deploy` is the runnable overlay branch. It is assembled from the pinned
@@ -21,7 +21,7 @@ simple while preserving local changes as small, named branches.
 3. Do not create topical branches from `deploy`. `deploy` is never a base for
    new work, including temporary fixes.
 4. Make every feature/fix in a separate topical branch first, based on
-   `base/portainer-2.45.1` unless the user explicitly names another release
+   `base/portainer-2.45.5` unless the user explicitly names another release
    base.
 5. Fixes to an existing overlay feature go into that feature's existing
    `local/<topic>` branch, then get re-applied to `deploy`.
@@ -41,7 +41,7 @@ simple while preserving local changes as small, named branches.
 ```bash
 git fetch upstream
 
-git checkout -b local/<topic> base/portainer-2.45.1
+git checkout -b local/<topic> base/portainer-2.45.5
 # edit, test, commit
 
 # only when the user asks to include the finished change in deploy:
@@ -55,18 +55,54 @@ git push fork deploy
 ## Updating From Upstream
 
 ```bash
-git fetch upstream
-
-git branch -f base/portainer-2.45.1 <ref-to-upstream-2.45.1-tag>
-
-for branch in local/<topic-1> local/<topic-2>; do
-  git checkout "$branch"
-  git rebase base/portainer-2.45.1
+git fetch upstream --tags
+git branch backup/deploy-before-<version>-rebuild deploy
+for b in $(git for-each-ref --format='%(refname:short)' refs/heads/local/); do
+  git update-ref refs/backup/pre-<version>/$b "$(git rev-parse "$b")"
 done
-
-git checkout deploy
-# Re-apply the verified local branches according to BRANCHES.md.
+git branch base/portainer-<version> <upstream-tag>
 ```
+
+Rebase every topical branch onto the new base, in dependency order, and
+resolve conflicts in the branch that owns the code:
+
+- Standalone branches: `git rebase base/portainer-<version>`.
+- Branches stacked on another branch (`local/remote-portainer-create-form-fix`
+  on `local/remote-portainer-api-token`; `local/api-token-temporary-elevation`,
+  `local/api-token-power-service-update` and `local/audit-log` on
+  `local/api-token-access-presets`): `git rebase --onto <parent> <old parent
+  tip> <branch>` so only their own commits are replayed.
+- `local/power-stack-forceupdate` is rebuilt: start from the rebased
+  `local/api-token-power-service-update`, `git merge --no-ff
+  local/stack-webhooks`, then cherry-pick its own commits.
+- `local/meta` carries only `AGENTS.md`, `BRANCHES.md` and this file; rebase it
+  last and record the new base, branch tips and deploy commits there.
+
+Check every branch before using it: `go build ./...`, `go vet` and `go test`
+for the touched packages (a `golang:<go.mod version>` container with the
+module cache mounted read-write and a persistent `GOCACHE` works on a host
+without Go), `pnpm typecheck` and the touched vitest files for UI branches.
+Never continue a rebase or cherry-pick while a file still has conflict
+markers, and verify that each commit of a branch builds on its own.
+
+Then rebuild `deploy`: `git checkout -B deploy base/portainer-<version>` and
+cherry-pick each branch's own commits in the order of the table in
+`BRANCHES.md` (`git cherry deploy <branch> <parent>` must show every commit as
+present). Resolve conflicts between branches in favour of the owning branch
+and adapt tests that depend on another branch's test helpers. Finish with the
+integration commits on `deploy`, in this order:
+
+1. `CI=true pnpm install --no-frozen-lockfile` when pnpm refuses the upstream
+   lockfile (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`), then verify
+   `pnpm install --frozen-lockfile`; commit as `chore(deploy): refresh pnpm
+   lockfile checksum`.
+2. `make docs-build docs-validate` to regenerate `api/docs/*` from the
+   handler annotations.
+3. `chore(deploy): bump version to <fork version>` updating every location
+   checked by `build/check_version.sh`, with the API docs regenerated again.
+4. Copy `api/docs/swagger.yaml` to `api/internal/forkdocs/swagger.yaml` on
+   `local/llms-capabilities`, commit there and cherry-pick it to `deploy`, so
+   the embedded spec stays byte-identical and `make docs-sync-check` passes.
 
 If upstream uses a newer release branch for the current Portainer version,
 document the chosen release base in `BRANCHES.md` before rebuilding `deploy`.
@@ -99,7 +135,7 @@ deploy integration files.
 
 Never run `git checkout -b`, `git switch -c`, or any equivalent branch-creation
 command while checked out on `deploy`. If you are on `deploy` and need to make a
-fix, first create a `local/<topic>` branch from `base/portainer-2.45.1` or
+fix, first create a `local/<topic>` branch from `base/portainer-2.45.5` or
 switch to the existing `local/<topic>` branch that owns the feature.
 
 If a change was accidentally made directly on `deploy`, do not continue building
