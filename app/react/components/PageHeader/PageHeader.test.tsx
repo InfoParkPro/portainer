@@ -30,12 +30,17 @@ test('should display a PageHeader', async () => {
 });
 
 test('should update browser title with page context and environment name', async () => {
-  const Wrapped = withTestQueryProvider(withTestRouter(PageHeader));
+  const Wrapped = withTestQueryProvider(
+    withUserProvider(
+      withTestRouter(PageHeader),
+      new UserViewModel({ Username: 'username' })
+    )
+  );
 
   render(
     <Wrapped
       title="Stack details"
-      breadcrumbs={[{ label: 'Stacks', link: '^' }, 'redis']}
+      breadcrumbs={[{ label: 'Stacks', link: 'portainer.settings' }, 'redis']}
     />
   );
 
@@ -43,7 +48,12 @@ test('should update browser title with page context and environment name', async
 });
 
 test('should not duplicate equal browser title parts', async () => {
-  const Wrapped = withTestQueryProvider(withTestRouter(PageHeader));
+  const Wrapped = withTestQueryProvider(
+    withUserProvider(
+      withTestRouter(PageHeader),
+      new UserViewModel({ Username: 'username' })
+    )
+  );
 
   render(<Wrapped title="Stacks" breadcrumbs="Stacks" />);
 
