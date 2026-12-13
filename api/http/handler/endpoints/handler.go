@@ -99,6 +99,8 @@ func NewHandler(bouncer security.BouncerService) *Handler {
 		bouncer.AuthenticatedAccess(
 			audit.Middleware(func() dataservices.DataStore { return h.DataStore }, "service_force_update", "ServiceID", "PullImage")(
 				httperror.LoggerHandler(h.endpointForceUpdateService)))).Methods(http.MethodPut)
+	h.Handle("/endpoints/{id}/containers/{containerId}/logs/text",
+		bouncer.AuthenticatedAccess(httperror.LoggerHandler(h.endpointContainerLogsText))).Methods(http.MethodGet)
 
 	// DEPRECATED
 	h.Handle("/endpoints/{id}/status", bouncer.PublicAccess(httperror.LoggerHandler(h.endpointStatusInspect))).Methods(http.MethodGet)
