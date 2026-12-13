@@ -35,3 +35,25 @@ export type AccessTokenAccessPreset =
   | 'read_only'
   | 'power'
   | 'manage';
+
+/**
+ * Two-factor elevation status of the current user (fork feature).
+ */
+export interface TwoFactorElevationStatus {
+  enabled: boolean;
+  recoveryCodesRemaining: number;
+}
+
+export interface TwoFactorElevationSetup {
+  /** base32 setup key for authenticator apps */
+  secret: string;
+  /** otpauth:// URI to render as a QR code */
+  uri: string;
+}
+
+export interface TwoFactorElevationConfirm {
+  /** one-time recovery codes; shown once, only the count is kept afterwards */
+  recoveryCodes: string[];
+}
+
+export type TwoFactorElevationDuration = '30m' | '1h';
