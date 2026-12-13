@@ -1,10 +1,11 @@
 import { useCurrentStateAndParams } from '@uirouter/react';
 
-import { useContainer } from '@/react/docker/containers/queries/useContainer';
+import { trimContainerName } from '@/docker/filters/utils';
 import { ContainerDetailsViewModel } from '@/docker/models/containerDetails';
+import { buildDockerProxyUrl } from '@/react/docker/proxy/queries/buildDockerProxyUrl';
+import { useContainer } from '@/react/docker/containers/queries/useContainer';
+import { buildContainerLogsTextUrl, DockerLogsView } from '@/react/docker/logs';
 
-import { InformationPanel } from '@@/InformationPanel';
-import { TextTip } from '@@/Tip/TextTip';
 import { Link } from '@@/Link';
 
 export function LogView() {
@@ -22,37 +23,66 @@ export function LogView() {
     return null;
   }
 
+  const container = containerQuery.data;
+
   const logsEnabled =
-    containerQuery.data.HostConfig?.LogConfig?.Type && // if a portion of the object path doesn't exist, logging is likely disabled
-    containerQuery.data.HostConfig.LogConfig.Type !== 'none'; // if type === none logging is disabled
+    !!container.HostConfig?.LogConfig?.Type && // if a portion of the object path doesn't exist, logging is likely disabled
+    container.HostConfig.LogConfig.Type !== 'none'; // if type === none logging is disabled
 
-  return <>{!logsEnabled && <LogsDisabledInfoPanel />}</>;
-}
-
-function LogsDisabledInfoPanel() {
-  const {
-    params: { id: containerId, nodeName },
-  } = useCurrentStateAndParams();
+  const name = trimContainerName(container.Name);
 
   return (
-    <div className="row">
-      <div className="col-sm-12">
-        <InformationPanel>
-          <TextTip color="blue">
-            Logging is disabled for this container. If you want to re-enable
-            logging, please{' '}
-            <Link
-              to="docker.containers.new"
-              params={{ from: containerId, nodeName }}
-              data-cy="redeploy-container-link"
-            >
-              redeploy your container
-            </Link>{' '}
-            and select a logging driver in the &quot;Command & logging&quot;
-            panel.
-          </TextTip>
-        </InformationPanel>
-      </div>
-    </div>
+    <DockerLogsView
+      title="Container logs"
+      breadcrumbs={[
+        { label: 'Containers', link: 'docker.containers' },
+        {
+          label: name,
+          link: 'docker.containers.container',
+          linkParams: { id: container.Id },
+        },
+        'Logs',
+      ]}
+      resourceName={name}
+      url={buildDockerProxyUrl(
+        environmentId,
+        'containers',
+        containerId,
+        'logs'
+      )}
+      tty={!!container.Config?.Tty}
+      enabled={logsEnabled}
+      nodeName={nodeName}
+      fullLogUrl={(options) =>
+        buildContainerLogsTextUrl(environmentId, containerId, options)
+      }
+      disabledMessage={
+        <LogsDisabledMessage containerId={containerId} nodeName={nodeName} />
+      }
+    />
+  );
+}
+
+function LogsDisabledMessage({
+  containerId,
+  nodeName,
+}: {
+  containerId: string;
+  nodeName?: string;
+}) {
+  return (
+    <>
+      Logging is disabled for this container. If you want to re-enable logging,
+      please{' '}
+      <Link
+        to="docker.containers.new"
+        params={{ from: containerId, nodeName }}
+        data-cy="redeploy-container-link"
+      >
+        redeploy your container
+      </Link>{' '}
+      and select a logging driver in the &quot;Command &amp; logging&quot;
+      panel.
+    </>
   );
 }
