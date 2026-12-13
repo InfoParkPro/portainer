@@ -1652,6 +1652,15 @@ type (
 		ThemeSettings UserThemeSettings `json:"ThemeSettings"`
 		UseCache      bool              `json:"UseCache" example:"true"`
 
+		// Two-factor elevation of access tokens (fork feature).
+		// TotpSecret is the TOTP shared secret, TotpLastUsedStep is the time step
+		// of the last accepted code (replay protection) and TotpRecoveryCodes
+		// holds the SHA-256 digests of the unused one-time recovery codes.
+		TotpEnabled       bool     `json:"TotpEnabled,omitempty"`
+		TotpSecret        []byte   `json:"TotpSecret,omitempty" swaggerignore:"true"`
+		TotpLastUsedStep  int64    `json:"TotpLastUsedStep,omitempty" swaggerignore:"true"`
+		TotpRecoveryCodes [][]byte `json:"TotpRecoveryCodes,omitempty" swaggerignore:"true"`
+
 		// Deprecated fields
 
 		// Deprecated

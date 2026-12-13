@@ -1,6 +1,7 @@
 package security
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -523,6 +524,34 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			want:   true,
 		},
 		{
+			name:   "read only allows elevating itself with a two-factor code",
+			preset: portainer.APIKeyAccessPresetReadOnly,
+			method: http.MethodPost,
+			path:   "/api/users/me/tokens/7/elevation",
+			want:   true,
+		},
+		{
+			name:   "power allows elevating itself with a two-factor code",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/api/users/me/tokens/7/elevation",
+			want:   true,
+		},
+		{
+			name:   "disabled cannot elevate itself",
+			preset: portainer.APIKeyAccessPresetDisabled,
+			method: http.MethodPost,
+			path:   "/api/users/me/tokens/7/elevation",
+			want:   false,
+		},
+		{
+			name:   "power still cannot create access tokens",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/api/users/2/tokens",
+			want:   false,
+		},
+		{
 			name:   "power allows stack stop",
 			preset: portainer.APIKeyAccessPresetPower,
 			method: http.MethodPost,
@@ -557,6 +586,51 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			got := apiKeyAccessPresetAllows(tt.preset, tt.method, tt.path)
 			require.Equal(t, tt.want, got)
 		})
+	}
+}
+
+func Test_isAPIKeyPersistenceRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		method string
+		path   string
+		want   bool
+	}{
+		{http.MethodPost, "/api/users", true},
+		{http.MethodPut, "/api/users/2", true},
+		{http.MethodPut, "/api/users/2/tokens/9", true},
+		{http.MethodPost, "/api/users/2/tokens", true},
+		{http.MethodPost, "/api/users/me/totp/setup", true},
+		{http.MethodPost, "/api/users/me/totp/confirm", true},
+		{http.MethodDelete, "/api/users/me/totp", true},
+		{http.MethodGet, "/api/users/me/totp", false},
+		{http.MethodGet, "/api/users", false},
+		{http.MethodPost, "/api/users/me/tokens/9/elevation", false},
+		{http.MethodPost, "/api/users/2/tokens/9/regenerate", false},
+		{http.MethodPut, "/api/users/2/passwd", false},
+		{http.MethodDelete, "/api/users/2/tokens/9", false},
+		{http.MethodDelete, "/api/users/2", false},
+		{http.MethodPost, "/api/stacks", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.want, isAPIKeyPersistenceRequest(tt.method, tt.path))
+		})
+	}
+}
+
+func Test_apiKeyAccessDeniedMessage(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "Access denied: this access token is disabled", apiKeyAccessDeniedMessage(portainer.APIKeyAccessPresetDisabled))
+
+	for _, preset := range []portainer.APIKeyAccessPreset{portainer.APIKeyAccessPresetReadOnly, portainer.APIKeyAccessPresetPower} {
+		message := apiKeyAccessDeniedMessage(preset)
+		require.Contains(t, message, fmt.Sprintf("%q", preset))
+		require.Contains(t, message, "/api/users/me/tokens/{keyID}/elevation")
 	}
 }
 
