@@ -9,8 +9,19 @@ type CapabilityDocument struct {
 	Discovery     []string                `json:"discovery"`
 	AccessPresets map[string]AccessPreset `json:"accessPresets"`
 	Methods       []MethodCapability      `json:"methods"`
+	MCP           MCPCapability           `json:"mcp"`
 	DockerProxy   []DockerProxyCapability `json:"dockerProxy"`
 	Notes         []string                `json:"notes"`
+}
+
+// MCPCapability describes the MCP endpoint and its tools (fork feature).
+type MCPCapability struct {
+	URL         string   `json:"url"`
+	Transport   string   `json:"transport"`
+	Auth        string   `json:"auth"`
+	Session     string   `json:"session"`
+	Description string   `json:"description"`
+	Tools       []string `json:"tools"`
 }
 
 type AccessPreset struct {
@@ -43,6 +54,7 @@ func Capabilities() CapabilityDocument {
 		Discovery: []string{
 			"GET /llms.txt",
 			"GET /api/system/fork-capabilities",
+			"POST /api/mcp (MCP streamable HTTP; tools/list returns the tools)",
 			"GET /api/docs/openapi.yaml",
 			"GET /api/users/me/current-api-key",
 			"GET /api/system/version",
@@ -261,6 +273,31 @@ func Capabilities() CapabilityDocument {
 				Path:        "/api/endpoints/{id}/docker/{version}/containers/{containerID}/exec",
 				Access:      "Power, Manage",
 				Description: "Create a Docker exec session. Power tokens require container label portainer.infopark.power.exec=true and runtime safety checks.",
+			},
+		},
+		MCP: MCPCapability{
+			URL:         "/api/mcp",
+			Transport:   "MCP streamable HTTP (stateful sessions, Mcp-Session-Id)",
+			Auth:        "X-API-Key header or Authorization: Bearer <jwt>; cookie sessions are refused. Every active preset may connect; each tool is executed as a REST request and the preset is enforced per tool.",
+			Session:     "Idle sessions expire after 2h. select_environment(environment_id) stores the environment for the session so the other tools can omit endpoint_id; a session belongs to the user that opened it.",
+			Description: "Thin facade over the REST API: tools call the same routes with the caller's credentials, so preset hints, Docker proxy safety checks and the activity log apply unchanged. Errors carry the REST status and message.",
+			Tools: []string{
+				"list_environments",
+				"select_environment(environment_id) - remember the environment for this session",
+				"current_key - accessPreset / effectiveAccessPreset of the calling token",
+				"elevate_token(code, duration: 30m|1h) - two-factor self-service elevation to manage",
+				"list_containers(all?, endpoint_id?)",
+				"container_action(container, action: start|stop|restart|pause|unpause|kill, endpoint_id?)",
+				"get_container_logs(container, tail?, grep?, ignore_case?, endpoint_id?) - plain text, server-side grep",
+				"exec_in_container(container, command, endpoint_id?) - stdout, stderr, exit_code; Power tokens need the portainer.infopark.power.exec=true label",
+				"list_stacks",
+				"get_stack_file(stack_id, endpoint_id?)",
+				"deploy_compose_stack(name, compose_file, endpoint_id?)",
+				"stack_status(stack_id, endpoint_id?)",
+				"stack_action(stack_id, action: start|stop|forceupdate, endpoint_id?)",
+				"delete_stack(stack_id, endpoint_id?)",
+				"list_services(endpoint_id?)",
+				"update_service_image(service, image, endpoint_id?)",
 			},
 		},
 		DockerProxy: []DockerProxyCapability{
