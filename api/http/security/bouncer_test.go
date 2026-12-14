@@ -524,6 +524,27 @@ func Test_apiKeyAccessPresetAllows(t *testing.T) {
 			want:   true,
 		},
 		{
+			name:   "read only reaches the MCP endpoint",
+			preset: portainer.APIKeyAccessPresetReadOnly,
+			method: http.MethodPost,
+			path:   "/api/mcp",
+			want:   true,
+		},
+		{
+			name:   "power reaches the MCP endpoint",
+			preset: portainer.APIKeyAccessPresetPower,
+			method: http.MethodPost,
+			path:   "/api/mcp/",
+			want:   true,
+		},
+		{
+			name:   "disabled cannot reach the MCP endpoint",
+			preset: portainer.APIKeyAccessPresetDisabled,
+			method: http.MethodPost,
+			path:   "/api/mcp",
+			want:   false,
+		},
+		{
 			name:   "read only allows elevating itself with a two-factor code",
 			preset: portainer.APIKeyAccessPresetReadOnly,
 			method: http.MethodPost,

@@ -384,9 +384,9 @@ func apiKeyAccessPresetAllows(preset portainer.APIKeyAccessPreset, method string
 	case portainer.APIKeyAccessPresetDisabled:
 		return false
 	case portainer.APIKeyAccessPresetReadOnly:
-		return isReadOnlyAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path)
+		return isReadOnlyAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path) || isAPIKeyMCPRequest(method, path)
 	case portainer.APIKeyAccessPresetPower:
-		return isReadOnlyAPIKeyRequest(method, path) || isPowerAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path)
+		return isReadOnlyAPIKeyRequest(method, path) || isPowerAPIKeyRequest(method, path) || isAccessTokenElevationRequest(method, path) || isAPIKeyMCPRequest(method, path)
 	default:
 		return false
 	}
@@ -399,6 +399,12 @@ func isAccessTokenElevationRequest(method string, path string) bool {
 }
 
 var apiAccessTokenElevationPath = regexp.MustCompile(`^/users/me/tokens/[^/]+/elevation$`)
+
+// isAPIKeyMCPRequest matches the MCP endpoint. It is reachable with every active preset because
+// each tool is executed as a REST request through the bouncer, where the preset is enforced again.
+func isAPIKeyMCPRequest(method string, path string) bool {
+	return method != http.MethodConnect && normalizeAPIPath(path) == "/mcp"
+}
 
 func isReadOnlyAPIKeyRequest(method string, path string) bool {
 	if strings.HasPrefix(normalizeAPIPath(path), "/websocket/") {

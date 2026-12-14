@@ -34,6 +34,7 @@ import (
 	"github.com/portainer/portainer/api/http/handler/helm"
 	kubehandler "github.com/portainer/portainer/api/http/handler/kubernetes"
 	"github.com/portainer/portainer/api/http/handler/ldap"
+	"github.com/portainer/portainer/api/http/handler/mcpfacade"
 	"github.com/portainer/portainer/api/http/handler/motd"
 	"github.com/portainer/portainer/api/http/handler/registries"
 	"github.com/portainer/portainer/api/http/handler/remoteportainers"
@@ -49,8 +50,8 @@ import (
 	"github.com/portainer/portainer/api/http/handler/teams"
 	"github.com/portainer/portainer/api/http/handler/templates"
 	"github.com/portainer/portainer/api/http/handler/upload"
-	"github.com/portainer/portainer/api/http/handler/users"
 	"github.com/portainer/portainer/api/http/handler/useractivity"
+	"github.com/portainer/portainer/api/http/handler/users"
 	"github.com/portainer/portainer/api/http/handler/webhooks"
 	"github.com/portainer/portainer/api/http/handler/websocket"
 	"github.com/portainer/portainer/api/http/middlewares"
@@ -234,6 +235,7 @@ func (server *Server) Start(ctx context.Context) error {
 
 	var remotePortainerHandler = remoteportainers.NewHandler(requestBouncer, server.DataStore)
 
+	var mcpHandler = mcpfacade.NewHandler(requestBouncer)
 	var resourceControlHandler = resourcecontrols.NewHandler(requestBouncer)
 	resourceControlHandler.DataStore = server.DataStore
 
@@ -334,6 +336,7 @@ func (server *Server) Start(ctx context.Context) error {
 		MOTDHandler:            motdHandler,
 		RegistryHandler:        registryHandler,
 		RemotePortainerHandler: remotePortainerHandler,
+		MCPHandler:             mcpHandler,
 		ResourceControlHandler: resourceControlHandler,
 		SettingsHandler:        settingsHandler,
 		SSLHandler:             sslHandler,
@@ -350,6 +353,8 @@ func (server *Server) Start(ctx context.Context) error {
 		WebSocketHandler:       websocketHandler,
 		WebhookHandler:         webhookHandler,
 	}
+	// MCP tools call the REST API through the main router with the caller's credentials.
+	mcpHandler.SetRouter(func() http.Handler { return server.Handler })
 
 	errorLogger := NewHTTPLogger()
 
